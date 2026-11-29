@@ -291,6 +291,15 @@
   /* wrap : sur telephone la date, l'heure et leurs deux boutons ne tiennent pas
      sur une seule ligne et debordaient de la carte du match */
   .date-line{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
+  /* deplacer un match dans une autre journee */
+  .mv-j{border:1px solid #dcd9d4;border-radius:6px;padding:5px 6px;font-family:inherit;font-size:.8rem;min-height:32px;background:#fff;cursor:pointer}
+  /* calendrier automatique */
+  .cal-liste{display:flex;flex-direction:column;gap:4px;max-height:38vh;overflow:auto;margin:6px 0;padding:6px;background:#fff;border-radius:8px;border:1px solid #e2dfda}
+  .cal-liste label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.88rem;color:#222;margin:0;cursor:pointer}
+  .cal-ajout{display:flex;gap:6px}
+  .cal-ajout input{flex:1}
+  .cal-choix{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+  .cal-choix label{display:flex;align-items:center;gap:5px;font-weight:600;color:#222;margin:0}
   .lieu-line{flex-basis:100%;display:flex;gap:10px;justify-content:center;margin-top:4px;flex-wrap:wrap}
   .lieu-row{display:inline-flex;align-items:center;gap:3px}
   .lieu-ic{font-size:.8rem}
@@ -629,7 +638,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 16 nov · les 7 districts 📍</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · calendrier auto 🗓️</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -770,6 +779,28 @@
     <div id="fgBoutons"></div>
     <div style="margin-top:6px;text-align:right">
       <button class="act grey" id="fgCancel">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modale : calendrier automatique d'une poule (idees de Joris n°18 et 19) -->
+<div class="modal-back" id="calModal" hidden>
+  <div class="modal">
+    <button class="modal-x" id="calClose">✕</button>
+    <h2>🗓️ Calendrier automatique</h2>
+    <p class="hint">Coche les équipes de la poule : le carnet crée toutes les journées, et chaque équipe rencontre toutes les autres. S'il y a un nombre impair d'équipes, une équipe est exempte à chaque journée.</p>
+    <div class="cal-liste" id="calListe"></div>
+    <div class="cal-ajout"><input type="text" id="calNom" list="calSugg" placeholder="Ajouter une équipe…" autocomplete="off">
+      <button type="button" class="act grey" id="calAjout">+ Ajouter</button></div>
+    <datalist id="calSugg"></datalist>
+    <div class="cal-choix">
+      <label><input type="radio" name="calTours" value="2" checked> Aller et retour</label>
+      <label><input type="radio" name="calTours" value="1"> Aller seulement</label>
+    </div>
+    <p class="hint" id="calInfo"></p>
+    <div style="margin-top:8px;text-align:right">
+      <button class="act grey" id="calCancel">Annuler</button>
+      <button class="act" id="calGo">🗓️ Créer le calendrier</button>
     </div>
   </div>
 </div>
@@ -1579,6 +1610,7 @@ function htmlPoule(p){
       <h3>${esc(p.nom)} <span class="hint" style="display:inline">· ${equipesDeLaPoule(p).length} équipe${equipesDeLaPoule(p).length>1?'s':''} · ${nbJournees(p)} journées</span></h3>
       <div>
         <button class="mini" data-editpoule="${p.id}">✎ Équipes</button>
+        <button class="mini gold" data-calauto="${p.id}" title="Créer toutes les journées automatiquement">🗓️ Calendrier auto</button>
         <button class="mini danger" data-delpoule="${p.id}">🗑 Supprimer</button>
       </div>
     </div>
@@ -2165,6 +2197,10 @@ ${htmlRepMatch(m)}${htmlArrMatch(m)}${htmlResvMatch(m)}${htmlFgMatch(p,m)}${html
         <button type="button" class="arr-b ${estArrete(m.id)?'on':''}" data-arr="${m.id}"
           title="Le match a commenc\u00e9 mais n'est pas all\u00e9 au bout">\u23F9\uFE0F Arr\u00eat\u00e9</button>
         ${htmlResvBouton(m)}
+        <select class="mv-j" data-movej="${m.id}" data-p="${p.id}" title="Déplacer ce match dans une autre journée">
+          <option value="">↔ Journée…</option>
+          ${Array.from({length:total},(_,k)=>k+1).filter(k=>k!==j).map(k=>`<option value="${k}">↔ vers la journée ${k}</option>`).join('')}
+        </select>
       </div>
       <div class="lieu-line">
         <button type="button" class="lieu-btn" data-lieux="${m.id}" title="Terrains du club qui reçoit">🏟️</button>
@@ -3627,6 +3663,20 @@ function brancherBody(){
   box.querySelectorAll('[data-deldiv]').forEach(b=>b.addEventListener('click',()=>supprimerDivision(b.dataset.deldiv)));
   box.querySelectorAll('[data-addpoule]').forEach(b=>b.addEventListener('click',()=>ouvrirPouleModal(b.dataset.addpoule,null)));
   // poule
+  box.querySelectorAll('[data-calauto]').forEach(b=>b.addEventListener('click',()=>ouvrirCalAuto(b.dataset.calauto)));
+  // deplacer un match dans une autre journee (le match garde son score, sa date, ses buteurs)
+  box.querySelectorAll('[data-movej]').forEach(sel=>sel.addEventListener('change',()=>{
+    const p=getPoule(sel.dataset.p); const m=p && p.matchs.find(x=>x.id===sel.dataset.movej);
+    const j=parseInt(sel.value,10);
+    if(!m || !j) return;
+    m.j=j;
+    // une equipe notee exempte a cette journee ne l'est plus si elle y joue maintenant
+    if(p.exempts && Array.isArray(p.exempts[j])){
+      const reste=p.exempts[j].filter(e=>e!==m.dom && e!==m.ext);
+      if(reste.length) p.exempts[j]=reste; else delete p.exempts[j];
+    }
+    save(); buildBody();
+  }));
   box.querySelectorAll('[data-editpoule]').forEach(b=>b.addEventListener('click',()=>{
     const p=getPoule(b.dataset.editpoule);
     const d=state.divisions.find(x=>x.poules.includes(p));
@@ -4067,6 +4117,102 @@ function matchsParJournee(p){
 }
 
 /* Crée les matchs vides : Joris choisira les équipes lui-même */
+/* ===== Calendrier automatique (idees de Joris n°18 et 19) =====
+   « Methode du cercle » (tables de Berger, celles des calendriers de championnat) :
+   une equipe reste fixe, les autres tournent d'un cran a chaque journee ; chacune
+   rencontre ainsi toutes les autres une fois. Domicile et exterieur alternent. Avec un
+   nombre impair d'equipes, une place vide sert d'adversaire : l'equipe tombee contre
+   elle est exempte ce jour-la (poule.exempts). Les matchs retour reprennent les matchs
+   aller, domicile et exterieur inverses. */
+let calPoule=null, calEquipes=[];
+function calendrierBerger(equipes, allerRetour){
+  const t=[...equipes]; if(t.length%2) t.push(null);   // null = la place de l'exempt
+  const n=t.length, journees=[];
+  for(let r=0;r<n-1;r++){
+    const j=[];
+    for(let i=0;i<n/2;i++){
+      const a=t[i], b=t[n-1-i];
+      // alternance domicile / exterieur, pour que personne ne joue toujours chez lui
+      const inverse = i===0 ? r%2===1 : i%2===1;
+      j.push(inverse ? [b,a] : [a,b]);
+    }
+    journees.push(j);
+    t.splice(1, 0, t.pop());                            // tout le monde tourne, sauf t[0]
+  }
+  if(allerRetour) journees.slice().forEach(j=>journees.push(j.map(([a,b])=>[b,a])));
+  return journees;
+}
+function ouvrirCalAuto(pid){
+  const p=getPoule(pid); if(!p) return;
+  calPoule=pid;
+  calEquipes=[...new Set([...(p.equipes||[]), ...equipesDeLaPoule(p)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+  document.getElementById('calSugg').innerHTML=listeChoixEquipes().map(x=>`<option value="${esc(x.label)}">`).join('');
+  dessinerCalListe(new Set(calEquipes));
+  document.getElementById('calModal').hidden=false;
+}
+function dessinerCalListe(coches){
+  const box=document.getElementById('calListe');
+  box.innerHTML = calEquipes.length
+    ? calEquipes.map((e,i)=>`<label><input type="checkbox" data-calk="${i}" ${coches.has(e)?'checked':''}>${htmlLogo(e,18)}${esc(e)}</label>`).join('')
+    : `<span class="hint">Ajoute les équipes de la poule ci-dessous.</span>`;
+  box.querySelectorAll('[data-calk]').forEach(c=>c.addEventListener('change',majCalInfo));
+  majCalInfo();
+}
+function calCochees(){ return [...document.querySelectorAll('#calListe [data-calk]')].filter(c=>c.checked).map(c=>calEquipes[+c.dataset.calk]); }
+function majCalInfo(){
+  const n=calCochees().length;
+  const ar=document.querySelector('input[name="calTours"]:checked').value==='2';
+  const nbJ = n<2 ? 0 : (n%2 ? n : n-1) * (ar?2:1);
+  document.getElementById('calInfo').innerHTML = n<2 ? "Coche au moins 2 équipes."
+    : `<b>${n} équipes</b> → <b>${nbJ} journées</b> de ${Math.floor(n/2)} match${Math.floor(n/2)>1?'s':''}${n%2?', avec 1 équipe exempte à chaque journée':''}.`;
+  document.getElementById('calGo').disabled = n<2;
+}
+document.querySelectorAll('input[name="calTours"]').forEach(r=>r.addEventListener('change',majCalInfo));
+function calAjouter(){
+  const inp=document.getElementById('calNom'), n=inp.value.trim();
+  if(!n) return;
+  const coches=new Set(calCochees());
+  if(!calEquipes.includes(n)) calEquipes.push(n);
+  coches.add(n); inp.value='';
+  dessinerCalListe(coches); inp.focus();
+}
+document.getElementById('calAjout').addEventListener('click',calAjouter);
+document.getElementById('calNom').addEventListener('keydown',e=>{ if(e.key==='Enter') calAjouter(); });
+document.getElementById('calCancel').addEventListener('click',()=>document.getElementById('calModal').hidden=true);
+document.getElementById('calClose').addEventListener('click',()=>document.getElementById('calModal').hidden=true);
+document.getElementById('calGo').addEventListener('click',()=>{
+  const p=getPoule(calPoule); if(!p) return;
+  const eqs=calCochees(); if(eqs.length<2) return;
+  // on ne jette jamais un score : le calendrier automatique se fait sur une poule sans resultat
+  const joues=p.matchs.filter(m=>{ const sc=state.scores[m.id]; return sc && (num(sc.h)||num(sc.a)); });
+  if(joues.length){
+    alert(`Cette poule a déjà ${joues.length} score${joues.length>1?'s':''} : le calendrier automatique ne peut se faire que sur une poule sans résultat.\n\nPour corriger un match, utilise « ↔ Journée… » sous le match.`);
+    return;
+  }
+  const remplis=p.matchs.filter(m=>m.dom||m.ext).length;
+  if(remplis && !confirm(`Les ${remplis} match${remplis>1?'s':''} déjà choisi${remplis>1?'s':''} de « ${p.nom} » vont être remplacés par le calendrier automatique. On continue ?`)) return;
+  // l'ordre de depart est tire au sort : deux poules ne recoivent pas le meme calendrier
+  const melange=[...eqs];
+  for(let i=melange.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [melange[i],melange[k]]=[melange[k],melange[i]]; }
+  const ar=document.querySelector('input[name="calTours"]:checked').value==='2';
+  const journees=calendrierBerger(melange, ar);
+  p.matchs.forEach(m=>{ delete state.scores[m.id]; delete state.dates[m.id]; delete state.pronos[m.id]; });
+  p.matchs=[]; p.exempts={};
+  journees.forEach((paires,k)=>{
+    const j=k+1;
+    paires.forEach(([a,b],i)=>{
+      if(a && b) p.matchs.push({id:p.id+"_"+j+"_"+uid(), j, dom:a, ext:b});
+      else p.exempts[j]=[a||b];
+    });
+  });
+  p.equipes=[...eqs];
+  curJournee[p.id]=1; curVue[p.id]='matchs';
+  save(); alimenterBiblio(); remplirLieuxManquants();
+  document.getElementById('calModal').hidden=true;
+  buildBody();
+  alert(`✅ Calendrier créé : ${journees.length} journées, ${p.matchs.length} matchs.\n\nSi un match n'est pas à la bonne journée, utilise « ↔ Journée… » sous le match.`);
+});
+
 function construireMatchsVides(pouleId, nbJ, parJ, ancien){
   const matchs=[];
   for(let j=1;j<=nbJ;j++){
