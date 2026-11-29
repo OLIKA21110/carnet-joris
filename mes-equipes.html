@@ -207,7 +207,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 11 nov · stades retrouvés 🏟️</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · noms dans le désordre 🔀</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -938,6 +938,25 @@ async function chargerAnnuaire(){
 function annNorm(s){
   return (s||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 }
+/* Retrouve un club de l'annuaire a son nom, meme quand les mots ne sont pas dans le
+   meme ordre que chez la Federation : Joris ecrit « ESTAC TROYES », la Federation
+   « TROYES ESTAC » ; « STRASBOURG ALSACE RC » contre « RC STRASBOURG ALSACE ».
+   On essaie l'ordre ecrit, puis tous les autres ordres des mots (6 mots au plus) ;
+   on ne retient un resultat que s'il designe UN SEUL club. Renvoie [cle, n° officiel]. */
+function annChercherNom(a, nom){
+  if(!a || !a.parNom) return null;
+  const direct = a.parNom[annNorm(nom)];
+  if(direct) return direct;
+  const mots = (nom||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if(mots.length<2 || mots.length>6) return null;
+  const trouves = new Map();
+  const permuter = (reste, pris)=>{
+    if(!reste.length){ const t=a.parNom[pris.join('')]; if(t) trouves.set(t[0], t); return; }
+    reste.forEach((m,i)=>permuter([...reste.slice(0,i), ...reste.slice(i+1)], [...pris, m]));
+  };
+  permuter(mots, []);
+  return trouves.size===1 ? [...trouves.values()][0] : null;
+}
 
 /* numero officiel -> cle interne.
    PIEGE, paye cher le 03/09/2026 : /api/clubs?affiliation_number=X repond 200 mais
@@ -969,7 +988,7 @@ async function affDepuisLeNom(){
   if(!a || !a.parNom) return false;
   let change=false;
   aChercher.forEach(nom=>{
-    const t = a.parNom[annNorm(nom)];
+    const t = annChercherNom(a, nom);
     if(t){ const inf=biblio.equipes[nom]; inf.fff=t[0]; inf.fffAff=t[1]; delete inf.fffKo; change=true; }
   });
   // ON NE SAUVEGARDE PAS. sauverBiblio() reecrit la bibliotheque ENTIERE : si le

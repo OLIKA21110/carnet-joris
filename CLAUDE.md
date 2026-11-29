@@ -259,6 +259,10 @@ de la pull request) : le ticket se ferme et Joris voit ✅ au passage suivant du
 (Hydra / API Platform). Utilisée depuis le navigateur pour relier les clubs et
 chercher les confrontations.
 
+Reconnaissance par le nom : `annChercherNom()` (Mes équipes) et `fcFffDuClub()` (championnat)
+essaient aussi les autres ordres des mots (« ESTAC TROYES » = « TROYES ESTAC »), et ne
+retiennent qu'un club UNIQUE.
+
 Deux identifiants à ne pas confondre : **`cl_no`** est la clé interne de l'API,
 **`affiliation_number`** est le numéro officiel affiché sur fff.fr.
 

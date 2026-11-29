@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · calendrier officiel 📥</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · noms dans le désordre 🔀</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4262,11 +4262,31 @@ function fcCles(x){
   };
 }
 function fcHeure(t){ const m=String(t||'').match(/(\d{1,2})\s*[hH:]\s*(\d{2})?/); return m ? String(m[1]).padStart(2,'0')+':'+(m[2]||'00') : ''; }
+/* N° FFF (cle interne) d'un club : celui de Mes equipes, sinon l'annuaire de la Federation
+   lu par le nom, mots dans n'importe quel ordre (meme regle que Mes equipes : un seul
+   club possible, sinon rien). Lecture seule : rien n'est enregistre ici. */
+let fcAnnuaire=null;
+function fcNormNom(x){ return (x||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase(); }
+function fcFffDuClub(club){
+  const inf=biblio.equipes[club]||{};
+  if(inf.fff) return +inf.fff;
+  const a=fcAnnuaire; if(!a || !a.parNom) return 0;
+  const mots=fcNormNom(club).split(/[^A-Z0-9]+/).filter(Boolean);
+  const direct=a.parNom[mots.join('')]; if(direct) return +direct[0];
+  if(mots.length<2 || mots.length>6) return 0;
+  const trouves=new Set();
+  const permuter=(reste, pris)=>{
+    if(!reste.length){ const t=a.parNom[pris.join('')]; if(t) trouves.add(+t[0]); return; }
+    reste.forEach((m,i)=>permuter([...reste.slice(0,i), ...reste.slice(i+1)], [...pris, m]));
+  };
+  permuter(mots, []);
+  return trouves.size===1 ? [...trouves][0] : 0;
+}
 function fcLibelleEquipe(e){ const t=(e.type||'').trim(), c=(e.cat||'').trim(); return [t, c && c!==t ? c : ''].filter(Boolean).join(' '); }
 /* Le nom du carnet pour une equipe de la Federation (club + numero d'equipe) */
 function fcNomCarnet(cote, cat, dejaLa){
   const cl=ffClub(cote), code=+((cote||{}).code||1);
-  const club = cl ? Object.keys(biblio.equipes).find(n=>+((biblio.equipes[n]||{}).fff)===+cl) : null;
+  const club = cl ? Object.keys(biblio.equipes).find(n=>fcFffDuClub(n)===+cl) : null;
   if(club){
     const ici=dejaLa.find(l=>clubDeNom(l)===club && (ffNumEquipe(l)||1)===code && (!cat || !ffCategorie(l) || ffCategorie(l)===cat));
     if(ici) return {nom:ici, connu:true};
@@ -4278,11 +4298,12 @@ function fcNomCarnet(cote, cat, dejaLa){
   return {nom: nom+(code>1 ? ' \u2014 EQUIPE '+code : ''), connu:false};
 }
 function fcEtat(html, ko){ const e=document.getElementById('fcEtat'); if(e){ e.innerHTML=html; e.className='fc-etat'+(ko?' ko':''); } }
-function ouvrirCalOfficiel(pid){
+async function ouvrirCalOfficiel(pid){
   const p=getPoule(pid); if(!p) return;
   fcPoule=pid;
+  if(!fcAnnuaire && sb){ try{ fcAnnuaire=await nuageLireUne('annuaire_fff'); }catch(e){} }
   const labels=[...new Set([...(p.equipes||[]), ...equipesDeLaPoule(p)])].filter(Boolean);
-  const reliees=labels.filter(l=>(biblio.equipes[clubDeNom(l)]||{}).fff).sort((a,b)=>a.localeCompare(b));
+  const reliees=labels.filter(l=>fcFffDuClub(clubDeNom(l))).sort((a,b)=>a.localeCompare(b));
   const box=document.getElementById('fcCorps');
   box.innerHTML = reliees.length
     ? `<p class="hint">Choisis une équipe de « ${esc(p.nom)} » : le carnet cherche sa poule chez la Fédération.</p>
@@ -4294,7 +4315,7 @@ function ouvrirCalOfficiel(pid){
   document.getElementById('fcModal').hidden=false;
 }
 async function fcChercher(label){
-  const cl=(biblio.equipes[clubDeNom(label)]||{}).fff, num=ffNumEquipe(label)||1, cat=ffCategorie(label);
+  const cl=fcFffDuClub(clubDeNom(label)), num=ffNumEquipe(label)||1, cat=ffCategorie(label);
   fcEtat('⏳ Je lis les matchs du club chez la Fédération…');
   const ms=await ffMatchsDuClub(cl);
   if(!ms){ fcEtat("⚠️ La Fédération ne répond pas. Vérifie la connexion et réessaie dans un moment.", true); return; }
