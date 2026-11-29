@@ -214,6 +214,13 @@ qualifiés du tour précédent (vainqueurs + exempts), boules numérotées, `has
 exempt par journée si nombre impair. Refusé si la poule a déjà un score (on ne jette jamais de
 résultat). « ↔ Journée… » sous chaque match le déplace dans une autre journée (`m.j`), score gardé.
 
+**Calendrier officiel FFF** : « 📥 Calendrier officiel » sur chaque poule. Une équipe reliée
+(n° FFF = `cl_no` dans Mes équipes) → ses matchs (`/api/clubs/{cl}/matchs`) regroupés par
+compétition/phase/poule → `/api/compets/{cp}/phases/{ph}/poules/{gp}/matchs`. `fcCles()` lit
+plusieurs formes de champs (objet ou IRI) ; **écrit sans réponse réelle de la FFF** (403 depuis
+les datacenters), testé sur une imitation : si le premier essai de Joris échoue, le message montre
+les champs reçus. Scores gardés (même dom/ext = même id), date officielle sauf match reporté.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.
