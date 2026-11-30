@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · noms dans le désordre 🔀</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · noms coupés ✂️</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4273,6 +4273,10 @@ function fcFffDuClub(club){
   const a=fcAnnuaire; if(!a || !a.parNom) return 0;
   const mots=fcNormNom(club).split(/[^A-Z0-9]+/).filter(Boolean);
   const direct=a.parNom[mots.join('')]; if(direct) return +direct[0];
+  // la Federation coupe les noms a 20 caracteres (« FC VILLEFRANCHE BEAU ») : le plus
+  // long debut du nom (14 lettres au moins) present dans l'annuaire
+  const cle=mots.join('');
+  for(let n=cle.length-1; n>=14; n--){ const t=a.parNom[cle.slice(0,n)]; if(t) return +t[0]; }
   if(mots.length<2 || mots.length>6) return 0;
   const trouves=new Set();
   const permuter=(reste, pris)=>{

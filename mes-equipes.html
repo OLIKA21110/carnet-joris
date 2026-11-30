@@ -207,7 +207,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 29 nov · noms dans le désordre 🔀</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · noms coupés ✂️</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -943,10 +943,21 @@ function annNorm(s){
    « TROYES ESTAC » ; « STRASBOURG ALSACE RC » contre « RC STRASBOURG ALSACE ».
    On essaie l'ordre ecrit, puis tous les autres ordres des mots (6 mots au plus) ;
    on ne retient un resultat que s'il designe UN SEUL club. Renvoie [cle, n° officiel]. */
+/* La Federation coupe les noms a 20 caracteres : « FC VILLEFRANCHE BEAUJOLAIS » y
+   devient « FC VILLEFRANCHE BEAU ». Un nom du carnet qui COMMENCE par un nom de
+   l'annuaire d'au moins 14 lettres est donc ce club, si un seul nom convient. */
+function annTronque(a, cle){
+  if(!a || !a.parNom || cle.length<15) return null;
+  // le plus long debut commun gagne
+  for(let n=cle.length-1; n>=14; n--){ const t=a.parNom[cle.slice(0,n)]; if(t) return t; }
+  return null;
+}
 function annChercherNom(a, nom){
   if(!a || !a.parNom) return null;
   const direct = a.parNom[annNorm(nom)];
   if(direct) return direct;
+  const tronque = annTronque(a, annNorm(nom));
+  if(tronque) return tronque;
   const mots = (nom||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
   if(mots.length<2 || mots.length>6) return null;
   const trouves = new Map();
