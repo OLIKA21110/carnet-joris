@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · scores officiels ⚽</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · poule complète 📥</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4362,16 +4362,38 @@ async function fcLirePoule(g, msClub, cl){
   const k=g.k, p=getPoule(fcPoule); if(!p) return;
   fcEtat('⏳ Je lis tous les matchs de la poule…');
   let ms=null, partiel=false;
+  // Tous les matchs d'une poule, page par page (30 par page ; 306 pour une Ligue 3)
+  const lirePoule=async (ph, gp)=>{
+    let tout=[], page=1;
+    while(page<=20){
+      const d=await ffAppel(FFF_API+`/api/compets/${k.cp}/phases/${ph}/poules/${gp}/matchs?page=${page}`);
+      tout=tout.concat(d['hydra:member']||[]);
+      if(!(d['hydra:view']||{})['hydra:next']) break;
+      page++;
+    }
+    return tout;
+  };
+  const contientClub=l=>l.some(x=>ffClub(x.home)===+cl || ffClub(x.away)===+cl);
   if(k.cp && k.ph && k.gp){
+    try{ ms=await lirePoule(k.ph, k.gp); if(!contientClub(ms)) ms=null; }catch(e){ ms=null; }
+  }
+  if((!ms || !ms.length) && k.cp){
+    // Methode du robot d'archive (outils/archive-fff.py), qui a fait ses preuves : on lit
+    // la competition, ses phases et ses poules (« groups », numero stage_number), et on
+    // garde la poule ou joue le club choisi.
     try{
-      ms=[]; let page=1;
-      while(page<=12){
-        const d=await ffAppel(FFF_API+`/api/compets/${k.cp}/phases/${k.ph}/poules/${k.gp}/matchs?page=${page}`);
-        ms=ms.concat(d['hydra:member']||[]);
-        if(!(d['hydra:view']||{})['hydra:next']) break;
-        page++;
+      fcEtat('⏳ Je cherche la poule dans la compétition…');
+      const comp=await ffAppel(FFF_API+`/api/compets/${k.cp}`);
+      const essais=[];
+      (comp.phases||[]).forEach(ph=>(ph.groups||[]).forEach(gr=>essais.push({ph:ph.number, gp:gr.stage_number, nom:gr.name||''})));
+      // d'abord la poule qui porte le meme nom, puis les autres
+      essais.sort((a,b)=>(b.nom===k.pouleNom)-(a.nom===k.pouleNom));
+      for(const e of essais){
+        if(e.ph==null || e.gp==null) continue;
+        const l=await lirePoule(e.ph, e.gp);
+        if(contientClub(l)){ ms=l; break; }
       }
-    }catch(e){ ms=null; }
+    }catch(e){ /* on garde le repli ci-dessous */ }
   }
   if(!ms || !ms.length){
     // repli : seuls les matchs du club choisi (la poule complete n'a pas repondu)
@@ -4403,7 +4425,7 @@ async function fcLirePoule(g, msClub, cl){
   const dates=liste.map(m=>m.date).filter(Boolean).sort();
   const parJ={}; liste.forEach(m=>(parJ[m.j]=parJ[m.j]||[]).push(m));
   fcEtat(`<b>${liste.length} matchs sur ${nbJ} journées</b>${dates.length?` · du ${dateCourte(dates[0])} au ${dateCourte(dates[dates.length-1])}`:''}
-    ${partiel?'<br>⚠️ La poule complète n\'a pas répondu : seuls les matchs de cette équipe sont repris.':''}
+    ${partiel?`<br>⚠️ <b>La poule complète n'a pas répondu</b> : seuls les matchs de ce club sont repris, le classement sera faux. Ne valide pas, et envoie une capture à papa.<br><small>(compétition ${esc(String(k.cp))}, phase ${esc(String(k.ph))}, poule ${esc(String(k.gp))})</small>`:''}
     ${devine?'<br>ℹ️ Journées rangées d\'après les dates.':''}
     ${inconnus.size?`<br><span class="fc-inconnu">ℹ️ ${inconnus.size} équipe${inconnus.size>1?'s':''} pas encore reliée${inconnus.size>1?'s':''} dans « Mes équipes » (gardée${inconnus.size>1?'s':''} avec le nom de la Fédération) : ${[...inconnus].map(esc).join(', ')}.</span>`:''}
     <div class="fc-apercu">${Object.keys(parJ).map(j=>`<b>Journée ${j}</b>`+parJ[j].map(m=>`${m.date?dateCourte(m.date)+' · ':''}${esc(m.dom)} – ${esc(m.ext)}`).join('<br>')).join('')}</div>
