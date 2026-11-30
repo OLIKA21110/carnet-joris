@@ -4347,6 +4347,7 @@ async function ouvrirCalOfficiel(pid){
     const nom=document.getElementById('fcAutre').value.trim();
     if(!nom) return;
     const cl=fcFffDuClub(nom);
+    fcDiag={tape:nom, cleTrouvee:cl||null, annuaireCharge:!!fcAnnuaire};
     if(!cl){ fcEtat(`⚠️ Je ne trouve pas « ${esc(nom)} » dans l'annuaire de la Fédération. Essaie le nom écrit autrement (par exemple sans « FC » ou dans un autre ordre).`, true); return; }
     fcChercher(nom, cl);
   };
