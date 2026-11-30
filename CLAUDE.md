@@ -226,6 +226,14 @@ les champs reçus. Scores gardés (même dom/ext = même id), date officielle sa
 reliée, relit la poule officielle et FUSIONNE (`fcFusionner`) : journée et date officielles
 (sauf reporté), score officiel seulement si le carnet n'en a pas, matchs manquants ajoutés.
 N'efface rien. Briques : `fcPoulesDuClub`, `fcMatchsDePoule`, `fcConstruireListe`.
+**Poule lue club par club** (diagnostic du 30 nov, Ligue 3) : depuis le navigateur,
+`/api/compets/{cp}/phases/{ph}/poules/{gp}/matchs` peut échouer (« Failed to fetch », pas de
+CORS) alors que `/api/clubs/{cl}/matchs` répond. Repli de `fcMatchsDePoule` : matchs du club
+choisi, puis de chaque adversaire rencontré dans la même poule, dédoublonnés par `ma_no` ;
+complet si tous les clubs ont répondu et que chaque équipe a le même nombre de matchs
+(`fcDiag.clubParClub`). `ffMatchsDuClub` lit jusqu'à 40 pages (un club pro a plus de 240 matchs).
+Match reporté chez la FFF : `date:null`, `initial_date`, `status_label:"Reporté"` → on prend
+`initial_date`.
 
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
