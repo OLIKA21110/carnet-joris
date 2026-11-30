@@ -221,6 +221,12 @@ plusieurs formes de champs (objet ou IRI) ; **écrit sans réponse réelle de la
 les datacenters), testé sur une imitation : si le premier essai de Joris échoue, le message montre
 les champs reçus. Scores gardés (même dom/ext = même id), date officielle sauf match reporté.
 
+**🔄 Tout mettre à jour** (barre des onglets du championnat) : pour chaque poule importée
+(`poule.fffSource` = cp/ph/gp/club retenus à l'import) ou d'un niveau FFF/Ligue avec une équipe
+reliée, relit la poule officielle et FUSIONNE (`fcFusionner`) : journée et date officielles
+(sauf reporté), score officiel seulement si le carnet n'en a pas, matchs manquants ajoutés.
+N'efface rien. Briques : `fcPoulesDuClub`, `fcMatchsDePoule`, `fcConstruireListe`.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.
