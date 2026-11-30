@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · Ligue 3 importable 📥</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · scores officiels ⚽</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4384,7 +4384,9 @@ async function fcLirePoule(g, msClub, cl){
   let liste=ms.filter(x=>x.home && x.away).map(x=>{
     const a=fcNomCarnet(x.home, cat, dejaLa), b=fcNomCarnet(x.away, cat, dejaLa);
     if(!a.connu) inconnus.add(a.nom); if(!b.connu) inconnus.add(b.nom);
-    return {dom:a.nom, ext:b.nom, j:+fcCles(x).j||0, date:String(x.date||'').slice(0,10), heure:fcHeure(x.time)};
+    const joue = x.home_score!==null && x.home_score!==undefined && x.away_score!==null && x.away_score!==undefined;
+    return {dom:a.nom, ext:b.nom, j:+fcCles(x).j||0, date:String(x.date||'').slice(0,10), heure:fcHeure(x.time),
+            bd: joue ? String(x.home_score) : '', be: joue ? String(x.away_score) : ''};
   });
   // dedoublonnage (un match peut revenir deux fois quand on lit club par club)
   const vus=new Set(); liste=liste.filter(m=>{ const c=m.dom+'|'+m.ext+'|'+m.date; if(vus.has(c)) return false; vus.add(c); return true; });
@@ -4405,12 +4407,15 @@ async function fcLirePoule(g, msClub, cl){
     ${devine?'<br>ℹ️ Journées rangées d\'après les dates.':''}
     ${inconnus.size?`<br><span class="fc-inconnu">ℹ️ ${inconnus.size} équipe${inconnus.size>1?'s':''} pas encore reliée${inconnus.size>1?'s':''} dans « Mes équipes » (gardée${inconnus.size>1?'s':''} avec le nom de la Fédération) : ${[...inconnus].map(esc).join(', ')}.</span>`:''}
     <div class="fc-apercu">${Object.keys(parJ).map(j=>`<b>Journée ${j}</b>`+parJ[j].map(m=>`${m.date?dateCourte(m.date)+' · ':''}${esc(m.dom)} – ${esc(m.ext)}`).join('<br>')).join('')}</div>
+    ${liste.some(m=>m.bd!=='')?`<label class="fc-ligne" style="justify-content:flex-start"><input type="checkbox" id="fcScores" checked> Mettre aussi les scores des ${liste.filter(m=>m.bd!=='').length} matchs déjà joués (sans toucher aux scores que tu as écrits)</label>`:''}
     <div style="text-align:right"><button class="act" id="fcAppliquer">📥 Mettre ce calendrier dans « ${esc(p.nom)} »</button></div>`);
   document.getElementById('fcAppliquer').addEventListener('click',()=>fcAppliquer(liste));
 }
 function fcAppliquer(liste){
   const p=getPoule(fcPoule); if(!p) return;
+  const avecScores=!!(document.getElementById('fcScores')||{}).checked;
   if(!confirm(`Le calendrier de « ${p.nom} » va être remplacé par le calendrier officiel (${liste.length} matchs).\n\nLes scores déjà saisis sont gardés. On continue ?`)) return;
+  let scoresMis=0;
   const anciens=p.matchs.slice(), pris=new Set();
   const nouveaux=liste.map(m=>{
     // meme rencontre deja dans le carnet : on garde son identifiant (et donc son score)
@@ -4420,6 +4425,9 @@ function fcAppliquer(liste){
     // la date officielle l'emporte, sauf pour un match que Joris a marque reporte
     const dt=state.dates[id]||{};
     if(m.date && !estReporte(id)) state.dates[id]=Object.assign({}, dt, {date:m.date}, m.heure ? {time:m.heure} : {});
+    // score officiel d'un match joue, seulement si Joris n'a rien ecrit pour ce match
+    const sc=state.scores[id]||{};
+    if(avecScores && m.bd!=='' && !num(sc.h) && !num(sc.a)){ state.scores[id]=Object.assign({}, sc, {h:m.bd, a:m.be}); scoresMis++; }
     return {id, j:m.j, dom:m.dom, ext:m.ext};
   });
   // un match ancien avec un score, introuvable dans le calendrier officiel : on le garde
@@ -4432,7 +4440,7 @@ function fcAppliquer(liste){
   save(); alimenterBiblio(); remplirLieuxManquants();
   document.getElementById('fcModal').hidden=true;
   buildBody();
-  alert(`✅ Calendrier officiel mis en place : ${nouveaux.length} matchs.${gardes.length?`\n\n${gardes.length} ancien${gardes.length>1?'s':''} match${gardes.length>1?'s':''} avec un score, absent${gardes.length>1?'s':''} du calendrier officiel, ${gardes.length>1?'sont gardés':'est gardé'}.`:''}`);
+  alert(`✅ Calendrier officiel mis en place : ${nouveaux.length} matchs${scoresMis?`, dont ${scoresMis} avec leur score officiel`:''}.${gardes.length?`\n\n${gardes.length} ancien${gardes.length>1?'s':''} match${gardes.length>1?'s':''} avec un score, absent${gardes.length>1?'s':''} du calendrier officiel, ${gardes.length>1?'sont gardés':'est gardé'}.`:''}`);
 }
 document.getElementById('fcClose').addEventListener('click',()=>document.getElementById('fcModal').hidden=true);
 
