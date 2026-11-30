@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · poule complète 📥</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · diagnostic 📨</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4245,6 +4245,20 @@ document.getElementById('calGo').addEventListener('click',()=>{
    Les champs d'un match FFF sont lus de plusieurs facons possibles (objet ou adresse
    « /api/compets/123/... ») : si rien ne colle, le message montre les champs recus. */
 let fcPoule=null, fcCandidats=[];
+/* Ce que la Federation a vraiment repondu, pour pouvoir corriger l'import depuis une
+   session qui, elle, est bloquee par la Federation. Envoye seulement sur un clic
+   (« 📨 Envoyer le diagnostic »), dans la ligne diag_fff du nuage, que la sauvegarde
+   de la nuit recopie dans le depot. Donnees publiques de la Federation uniquement. */
+let fcDiag={};
+function fcCouper(o, n){ try{ const t=JSON.stringify(o); return t.length>n ? t.slice(0,n)+'…' : t; }catch(e){ return String(o); } }
+async function fcEnvoyerDiag(){
+  if(!sb){ alert("Pas de connexion au nuage : réessaie plus tard."); return; }
+  try{
+    const {error}=await sb.from('carnet').upsert({id:'diag_fff', data:Object.assign({quand:new Date().toISOString()}, fcDiag), updated_at:new Date().toISOString()});
+    if(error) throw error;
+    alert("📨 Diagnostic envoyé. Dis à papa que c'est fait !");
+  }catch(e){ alert("⚠️ Le diagnostic n'est pas parti : réessaie dans un moment."); }
+}
 function fcVal(...xs){ for(const x of xs) if(x!==undefined && x!==null && x!=='') return x; return null; }
 function fcNumIri(iri, mot){ const m=String(iri||'').match(new RegExp(mot+'\\/(\\d+)')); return m ? +m[1] : null; }
 function fcCles(x){
@@ -4301,7 +4315,12 @@ function fcNomCarnet(cote, cat, dejaLa){
   const nom=(cote||{}).short_name || (cote||{}).name || '?';
   return {nom: nom+(code>1 ? ' \u2014 EQUIPE '+code : ''), connu:false};
 }
-function fcEtat(html, ko){ const e=document.getElementById('fcEtat'); if(e){ e.innerHTML=html; e.className='fc-etat'+(ko?' ko':''); } }
+function fcEtat(html, ko){
+  const e=document.getElementById('fcEtat'); if(!e) return;
+  e.innerHTML = html + (ko ? `<div style="margin-top:6px"><button class="act grey" type="button" id="fcDiagKo">📨 Envoyer le diagnostic à papa</button></div>` : '');
+  e.className='fc-etat'+(ko?' ko':'');
+  if(ko) document.getElementById('fcDiagKo').addEventListener('click',fcEnvoyerDiag);
+}
 async function ouvrirCalOfficiel(pid){
   const p=getPoule(pid); if(!p) return;
   fcPoule=pid;
@@ -4336,6 +4355,10 @@ async function fcChercher(label, clForce){
   const cl=clForce || fcFffDuClub(clubDeNom(label)), num=ffNumEquipe(label)||1, cat=ffCategorie(label);
   fcEtat('⏳ Je lis les matchs du club chez la Fédération…');
   const ms=await ffMatchsDuClub(cl);
+  fcDiag={club:label, cl, nbMatchsClub: ms ? ms.length : null,
+          champsMatch: ms && ms[0] ? Object.keys(ms[0]) : null,
+          exempleMatch: ms && ms[0] ? fcCouper(ms[0], 3500) : null,
+          exempleLu: ms && ms[0] ? fcCles(ms[0]) : null};
   if(!ms){ fcEtat("⚠️ La Fédération ne répond pas. Vérifie la connexion et réessaie dans un moment.", true); return; }
   // les matchs de CETTE equipe (numero d'equipe + categorie), regroupes par poule
   const groupes=new Map();
@@ -4374,8 +4397,10 @@ async function fcLirePoule(g, msClub, cl){
     return tout;
   };
   const contientClub=l=>l.some(x=>ffClub(x.home)===+cl || ffClub(x.away)===+cl);
+  fcDiag.poule={k, essais:[]};
   if(k.cp && k.ph && k.gp){
-    try{ ms=await lirePoule(k.ph, k.gp); if(!contientClub(ms)) ms=null; }catch(e){ ms=null; }
+    try{ ms=await lirePoule(k.ph, k.gp); fcDiag.poule.essais.push({ph:k.ph, gp:k.gp, n:ms.length, club:contientClub(ms)}); if(!contientClub(ms)) ms=null; }
+    catch(e){ fcDiag.poule.essais.push({ph:k.ph, gp:k.gp, erreur:String(e&&e.message||e)}); ms=null; }
   }
   if((!ms || !ms.length) && k.cp){
     // Methode du robot d'archive (outils/archive-fff.py), qui a fait ses preuves : on lit
@@ -4384,6 +4409,7 @@ async function fcLirePoule(g, msClub, cl){
     try{
       fcEtat('⏳ Je cherche la poule dans la compétition…');
       const comp=await ffAppel(FFF_API+`/api/compets/${k.cp}`);
+      fcDiag.compet={champs:Object.keys(comp||{}), phases:fcCouper(comp && comp.phases, 2500)};
       const essais=[];
       (comp.phases||[]).forEach(ph=>(ph.groups||[]).forEach(gr=>essais.push({ph:ph.number, gp:gr.stage_number, nom:gr.name||''})));
       // d'abord la poule qui porte le meme nom, puis les autres
@@ -4391,9 +4417,10 @@ async function fcLirePoule(g, msClub, cl){
       for(const e of essais){
         if(e.ph==null || e.gp==null) continue;
         const l=await lirePoule(e.ph, e.gp);
+        fcDiag.poule.essais.push({ph:e.ph, gp:e.gp, nom:e.nom, n:l.length, club:contientClub(l), exemple: l[0] ? fcCouper(l[0], 1500) : null});
         if(contientClub(l)){ ms=l; break; }
       }
-    }catch(e){ /* on garde le repli ci-dessous */ }
+    }catch(e){ fcDiag.compet=Object.assign(fcDiag.compet||{}, {erreur:String(e&&e.message||e)}); }
   }
   if(!ms || !ms.length){
     // repli : seuls les matchs du club choisi (la poule complete n'a pas repondu)
@@ -4430,8 +4457,10 @@ async function fcLirePoule(g, msClub, cl){
     ${inconnus.size?`<br><span class="fc-inconnu">ℹ️ ${inconnus.size} équipe${inconnus.size>1?'s':''} pas encore reliée${inconnus.size>1?'s':''} dans « Mes équipes » (gardée${inconnus.size>1?'s':''} avec le nom de la Fédération) : ${[...inconnus].map(esc).join(', ')}.</span>`:''}
     <div class="fc-apercu">${Object.keys(parJ).map(j=>`<b>Journée ${j}</b>`+parJ[j].map(m=>`${m.date?dateCourte(m.date)+' · ':''}${esc(m.dom)} – ${esc(m.ext)}`).join('<br>')).join('')}</div>
     ${liste.some(m=>m.bd!=='')?`<label class="fc-ligne" style="justify-content:flex-start"><input type="checkbox" id="fcScores" checked> Mettre aussi les scores des ${liste.filter(m=>m.bd!=='').length} matchs déjà joués (sans toucher aux scores que tu as écrits)</label>`:''}
-    <div style="text-align:right"><button class="act" id="fcAppliquer">📥 Mettre ce calendrier dans « ${esc(p.nom)} »</button></div>`);
+    <div style="text-align:right"><button class="act grey" id="fcDiagBtn" title="Envoie à papa ce que la Fédération a répondu">📨 Envoyer le diagnostic</button> <button class="act" id="fcAppliquer">📥 Mettre ce calendrier dans « ${esc(p.nom)} »</button></div>`);
+  fcDiag.resultat={matchs:liste.length, journees:nbJ, partiel, devine, inconnus:[...inconnus]};
   document.getElementById('fcAppliquer').addEventListener('click',()=>fcAppliquer(liste));
+  document.getElementById('fcDiagBtn').addEventListener('click',fcEnvoyerDiag);
 }
 function fcAppliquer(liste){
   const p=getPoule(fcPoule); if(!p) return;
