@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · noms coupés ✂️</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · Ligue 3 importable 📥</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4309,17 +4309,31 @@ async function ouvrirCalOfficiel(pid){
   const labels=[...new Set([...(p.equipes||[]), ...equipesDeLaPoule(p)])].filter(Boolean);
   const reliees=labels.filter(l=>fcFffDuClub(clubDeNom(l))).sort((a,b)=>a.localeCompare(b));
   const box=document.getElementById('fcCorps');
-  box.innerHTML = reliees.length
-    ? `<p class="hint">Choisis une équipe de « ${esc(p.nom)} » : le carnet cherche sa poule chez la Fédération.</p>
-       <div class="cal-liste">${reliees.map((l,i)=>`<div class="fc-ligne"><span>${htmlLogo(l,18)}${esc(l)}</span><button class="mini gold" data-fcclub="${i}">🔎 Chercher</button></div>`).join('')}</div>
-       <div id="fcEtat" class="fc-etat"></div>`
-    : `<div class="fc-etat ko">Aucune équipe de cette poule n'est reliée à la Fédération.<br>
-       Dans « Mes équipes », écris le n° FFF d'au moins un club de la poule, puis reviens ici.</div>`;
+  // Une poule vide (une Ligue 3 qu'on commence) n'a aucune equipe a proposer : on peut
+  // alors taper le nom de N'IMPORTE QUEL club de la competition, cherche dans l'annuaire.
+  box.innerHTML = (reliees.length
+      ? `<p class="hint">Choisis une équipe de « ${esc(p.nom)} » : le carnet cherche sa poule chez la Fédération.</p>
+         <div class="cal-liste">${reliees.map((l,i)=>`<div class="fc-ligne"><span>${htmlLogo(l,18)}${esc(l)}</span><button class="mini gold" data-fcclub="${i}">🔎 Chercher</button></div>`).join('')}</div>`
+      : `<p class="hint">« ${esc(p.nom)} » n'a pas encore d'équipe reliée à la Fédération.</p>`)
+    + `<label for="fcAutre">${reliees.length?'Ou tape':'Tape'} le nom d'un club de cette compétition :</label>
+       <div class="cal-ajout"><input type="text" id="fcAutre" list="fcAutreSugg" placeholder="ex. FC VILLEFRANCHE BEAUJOLAIS" autocomplete="off">
+         <button type="button" class="mini gold" id="fcAutreGo">🔎 Chercher</button></div>
+       <datalist id="fcAutreSugg">${Object.keys(biblio.equipes).filter(n=>fcFffDuClub(n)).sort((a,b)=>a.localeCompare(b)).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+       <div id="fcEtat" class="fc-etat"></div>`;
   box.querySelectorAll('[data-fcclub]').forEach(b=>b.addEventListener('click',()=>fcChercher(reliees[+b.dataset.fcclub])));
+  const autre=()=>{
+    const nom=document.getElementById('fcAutre').value.trim();
+    if(!nom) return;
+    const cl=fcFffDuClub(nom);
+    if(!cl){ fcEtat(`⚠️ Je ne trouve pas « ${esc(nom)} » dans l'annuaire de la Fédération. Essaie le nom écrit autrement (par exemple sans « FC » ou dans un autre ordre).`, true); return; }
+    fcChercher(nom, cl);
+  };
+  document.getElementById('fcAutreGo').addEventListener('click',autre);
+  document.getElementById('fcAutre').addEventListener('keydown',e=>{ if(e.key==='Enter') autre(); });
   document.getElementById('fcModal').hidden=false;
 }
-async function fcChercher(label){
-  const cl=fcFffDuClub(clubDeNom(label)), num=ffNumEquipe(label)||1, cat=ffCategorie(label);
+async function fcChercher(label, clForce){
+  const cl=clForce || fcFffDuClub(clubDeNom(label)), num=ffNumEquipe(label)||1, cat=ffCategorie(label);
   fcEtat('⏳ Je lis les matchs du club chez la Fédération…');
   const ms=await ffMatchsDuClub(cl);
   if(!ms){ fcEtat("⚠️ La Fédération ne répond pas. Vérifie la connexion et réessaie dans un moment.", true); return; }
