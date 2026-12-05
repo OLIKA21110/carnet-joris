@@ -242,6 +242,10 @@ Mes équipes affiche un bandeau « 🧹 Ranger » (`doublonsFff`/`rangerDoublons
 garde le nom utilisé dans les carnets, regroupe équipes et terrains, pierre tombale sur l'autre.
 Ne touche à rien si les deux noms sont utilisés dans les carnets.
 
+**Ordre des poules** (5 déc) : flèches ◀ ▶ dans l'en-tête d'une poule (si le championnat en a
+plusieurs), `data-pmonter`/`data-pdescendre`, échangent la poule avec sa voisine dans `d.poules`.
+Même principe que ▲ ▼ pour l'ordre des championnats.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.

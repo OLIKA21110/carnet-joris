@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · noms stables 🧹</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · poules à trier ◀▶</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -1629,6 +1629,8 @@ function htmlPoule(p){
     <div class="poule-head">
       <h3>${esc(p.nom)} <span class="hint" style="display:inline">· ${equipesDeLaPoule(p).length} équipe${equipesDeLaPoule(p).length>1?'s':''} · ${nbJournees(p)} journées</span></h3>
       <div>
+        ${(()=>{ const dv=divisionDeLaPoule(p.id), i=dv?dv.poules.indexOf(p):-1;
+          return dv && dv.poules.length>1 ? `<button class="ordre-fl" data-pmonter="${p.id}" title="Mettre cette poule plus à gauche" ${i<=0?'disabled':''}>◀</button><button class="ordre-fl" data-pdescendre="${p.id}" title="Mettre cette poule plus à droite" ${i>=dv.poules.length-1?'disabled':''}>▶</button> ` : ''; })()}
         <button class="mini" data-editpoule="${p.id}">✎ Équipes</button>
         <button class="mini gold" data-calauto="${p.id}" title="Créer toutes les journées automatiquement">🗓️ Calendrier auto</button>
         <button class="mini gold" data-fffcal="${p.id}" title="Reprendre le calendrier officiel de la Fédération">📥 Calendrier officiel</button>
@@ -3679,6 +3681,17 @@ function brancherBody(){
     if(j<0 || j>=state.divisions.length) return;
     const tmp=state.divisions[i]; state.divisions[i]=state.divisions[j]; state.divisions[j]=tmp;
     save(); buildDivTabs(); buildBody();
+  }));
+  // ordre des poules dans leur championnat (idee de Joris : on triait les championnats,
+  // pas les poules)
+  box.querySelectorAll('[data-pmonter],[data-pdescendre]').forEach(b=>b.addEventListener('click',()=>{
+    const id=b.dataset.pmonter || b.dataset.pdescendre;
+    const dv=divisionDeLaPoule(id); if(!dv) return;
+    const i=dv.poules.findIndex(p=>p.id===id);
+    const j = b.dataset.pmonter ? i-1 : i+1;
+    if(i<0 || j<0 || j>=dv.poules.length) return;
+    const tmp=dv.poules[i]; dv.poules[i]=dv.poules[j]; dv.poules[j]=tmp;
+    save(); buildBody();
   }));
   box.querySelectorAll('[data-zonesdiv]').forEach(b=>b.addEventListener('click',()=>ouvrirZonesModal(b.dataset.zonesdiv)));
   box.querySelectorAll('[data-deldiv]').forEach(b=>b.addEventListener('click',()=>supprimerDivision(b.dataset.deldiv)));
