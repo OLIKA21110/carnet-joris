@@ -207,7 +207,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 30 nov · noms coupés ✂️</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · un seul nom par club 🧹</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -241,6 +241,7 @@
     </div>
     <div id="diagBox" style="display:none;background:#fff8e1;border:1px solid #e0c060;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:.8rem;color:#7a5a00"></div>
 
+    <div id="doublonsBox"></div>
     <div id="eqListe"></div>
     <input type="file" id="fileLogo" accept="image/*" hidden>
   </div>
@@ -1208,6 +1209,7 @@ function brancherBarreSuppression(){
 }
 
 function buildListe(){
+  afficherDoublons();
   const chgLieux = migrerLieux();
   const chgDept  = remplirDepts();
   const chgSport = remplirSports();
@@ -1766,7 +1768,9 @@ function lireUsage(data, cible, saison){
   });
 }
 /* Lit les deux carnets, pour toutes leurs saisons. */
+let carnetsLus=false;   // les doublons ne se rangent qu'une fois les carnets lus
 async function lireTousLesCarnets(){
+  carnetsLus=true;
   usageDetail=new Map(); usageChamp.clear(); usageCoupes.clear();
   const lots=[[CHAMP_ID, usageChamp],[COUPES_ID, usageCoupes]];
   for(const [base, cible] of lots){
@@ -1783,6 +1787,64 @@ async function lireTousLesCarnets(){
       }catch(e){}
     }
   }
+}
+/* ===== Un meme club ecrit de deux facons (decembre 2026) =====
+   La Federation ne donne pas toujours le meme nom a toutes les equipes d'un club
+   (« QRM » pour l'equipe 1, « QUEVILLY RM » pour les U19). L'import du calendrier
+   officiel a donc cree des doubles : meme numero FFF, deux noms. Joris voyait « les noms
+   changer tout seuls ». On propose de les ranger : on garde le nom utilise dans les
+   carnets, l'autre lui donne ses equipes et ses terrains, puis disparait (pierre tombale).
+   Seulement sur un clic de Joris ; si les DEUX noms sont utilises dans les carnets, on
+   ne touche a rien (il faudrait renommer des matchs). */
+function doublonsFff(){
+  const parNum=new Map();
+  Object.keys(biblio.equipes||{}).forEach(n=>{
+    const f=+((biblio.equipes[n]||{}).fff)||0; if(!f) return;
+    if(!parNum.has(f)) parNum.set(f, []);
+    parNum.get(f).push(n);
+  });
+  const out=[];
+  parNum.forEach(noms=>{
+    if(noms.length<2) return;
+    const utilises=noms.filter(n=>usageDetail.has(n));
+    if(utilises.length>1) return;
+    const nbEq=n=>((biblio.equipes[n]||{}).equipes||[]).length;
+    const garde = utilises[0] || noms.slice().sort((a,b)=>nbEq(b)-nbEq(a) || a.length-b.length || a.localeCompare(b))[0];
+    out.push({garde, autres:noms.filter(n=>n!==garde)});
+  });
+  return out.sort((a,b)=>a.garde.localeCompare(b.garde));
+}
+function afficherDoublons(){
+  const box=document.getElementById('doublonsBox'); if(!box) return;
+  const l = carnetsLus ? doublonsFff() : [];
+  if(!l.length){ box.innerHTML=''; return; }
+  box.innerHTML=`<div style="background:#fff8e1;border:1px solid #e0c060;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.85rem;color:#5a4200">
+    🔁 <b>${l.length} club${l.length>1?'s sont':' est'} écrit${l.length>1?'s':''} de deux façons</b> (c'est la Fédération qui leur donne deux noms) :<br>
+    ${l.map(d=>`${esc(d.garde)} <small>= ${d.autres.map(esc).join(', ')}</small>`).join(' · ')}<br>
+    <button class="act gold" id="doublonsGo" style="margin-top:6px">🧹 Ranger : garder un seul nom par club</button></div>`;
+  document.getElementById('doublonsGo').addEventListener('click',rangerDoublons);
+}
+function rangerDoublons(){
+  const l=doublonsFff(); if(!l.length) return;
+  if(!confirm(`On garde un seul nom pour ${l.length} club${l.length>1?'s':''} :\n\n${l.map(d=>'✔ '+d.garde+'  (au lieu de '+d.autres.join(', ')+')').join('\n')}\n\nLes équipes et les terrains sont regroupés, rien n'est perdu. On continue ?`)) return;
+  l.forEach(({garde, autres})=>{
+    const g=biblio.equipes[garde];
+    if(!Array.isArray(g.equipes)) g.equipes=[];
+    if(!Array.isArray(g.lieux)) g.lieux=[];
+    autres.forEach(nom=>{
+      const a=biblio.equipes[nom]; if(!a) return;
+      const deja=new Set(g.equipes.map(cleEquipe));
+      (a.equipes||[]).forEach(e=>{ if(e && !deja.has(cleEquipe(e))){ g.equipes.push(e); deja.add(cleEquipe(e)); } });
+      const cleLieu=x=>[(x||{}).stade,(x||{}).ville].map(v=>(v||'').toUpperCase().trim()).join('|');
+      const lieux=new Set(g.lieux.map(cleLieu));
+      (a.lieux||[]).forEach(x=>{ if(x && !lieux.has(cleLieu(x))){ g.lieux.push(x); lieux.add(cleLieu(x)); } });
+      Object.keys(a).forEach(k=>{ if(k!=='equipes' && k!=='lieux' && a[k] && !g[k]) g[k]=a[k]; });
+      delete biblio.equipes[nom];
+      tombePoser('club', nom);
+    });
+  });
+  sauverBiblio(); buildListe();
+  alert(`✅ C'est rangé : ${l.length} club${l.length>1?'s':''} n'${l.length>1?'ont':'a'} plus qu'un seul nom.`);
 }
 /* Le suffixe que les carnets accolent au nom du club : « EQUIPE 1 Senior ».
    Meme regle que dans championnat/coupes, sinon les deux ne se reconnaitraient pas. */

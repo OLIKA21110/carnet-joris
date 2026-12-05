@@ -234,6 +234,13 @@ complet si tous les clubs ont répondu et que chaque équipe a le même nombre d
 (`fcDiag.clubParClub`). `ffMatchsDuClub` lit jusqu'à 40 pages (un club pro a plus de 240 matchs).
 Match reporté chez la FFF : `date:null`, `initial_date`, `status_label:"Reporté"` → on prend
 `initial_date`.
+**Un club, deux noms** (5 déc) : la FFF nomme parfois autrement les autres équipes d'un club
+(« QRM » / « QUEVILLY RM » en U19) ; l'import a créé 11 doubles (même `fff`). `fcNomCarnet`
+choisit désormais toujours le même : celui de la poule, sinon celui déjà utilisé dans le carnet,
+sinon l'ordre alphabétique (avant : le premier venu, qui variait d'un appareil à l'autre).
+Mes équipes affiche un bandeau « 🧹 Ranger » (`doublonsFff`/`rangerDoublons`, sur clic seulement) :
+garde le nom utilisé dans les carnets, regroupe équipes et terrains, pierre tombale sur l'autre.
+Ne touche à rien si les deux noms sont utilisés dans les carnets.
 
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que

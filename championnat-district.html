@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 1 déc · Ligue 3 club par club 🧩</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · noms stables 🧹</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4307,7 +4307,14 @@ function fcLibelleEquipe(e){ const t=(e.type||'').trim(), c=(e.cat||'').trim(); 
 /* Le nom du carnet pour une equipe de la Federation (club + numero d'equipe) */
 function fcNomCarnet(cote, cat, dejaLa){
   const cl=ffClub(cote), code=+((cote||{}).code||1);
-  const club = cl ? Object.keys(biblio.equipes).find(n=>fcFffDuClub(n)===+cl) : null;
+  // Un club peut exister sous deux noms avec le meme n° FFF (la Federation nomme
+  // differemment ses equipes : « QRM » / « QUEVILLY RM »). On prend TOUJOURS le meme :
+  // celui deja dans cette poule, sinon celui deja utilise dans le carnet, sinon le
+  // premier par ordre alphabetique. Avant, c'etait le premier venu, qui pouvait changer
+  // d'un appareil a l'autre : les noms « changeaient tout seuls ».
+  const memes = cl ? Object.keys(biblio.equipes).filter(n=>fcFffDuClub(n)===+cl).sort((a,b)=>a.localeCompare(b)) : [];
+  const utilises = memes.length>1 ? new Set(equipesDuCarnet().map(clubDeNom)) : null;
+  const club = memes.find(n=>dejaLa.some(l=>clubDeNom(l)===n)) || (utilises && memes.find(n=>utilises.has(n))) || memes[0] || null;
   if(club){
     const ici=dejaLa.find(l=>clubDeNom(l)===club && (ffNumEquipe(l)||1)===code && (!cat || !ffCategorie(l) || ffCategorie(l)===cat));
     if(ici) return {nom:ici, connu:true};
