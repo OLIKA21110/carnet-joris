@@ -246,6 +246,10 @@ Ne touche à rien si les deux noms sont utilisés dans les carnets.
 plusieurs), `data-pmonter`/`data-pdescendre`, échangent la poule avec sa voisine dans `d.poules`.
 Même principe que ▲ ▼ pour l'ordre des championnats.
 
+**Lettres A → Z dans Mes équipes** (5 déc) : barre collante `#alphaBar` (`dessinerAlpha`,
+`lettreDe`, accents ignorés, « # » pour chiffres) au-dessus de la liste, dès 15 clubs affichés ;
+la 1re carte de chaque lettre porte `data-lettre`, un clic y fait défiler. Lettres sans club grisées.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.

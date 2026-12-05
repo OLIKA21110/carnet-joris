@@ -44,6 +44,13 @@
   .recherche input:focus{outline:none;border-color:var(--rouge)}
   .compteur{font-size:.8rem;color:#888;white-space:nowrap}
 
+  /* barre des lettres (idee de Joris) : toujours visible en haut quand on fait defiler */
+  #alphaBar{position:sticky;top:0;z-index:5}
+  .alpha{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;background:var(--craie,#f6f3ee);padding:6px 4px;margin-bottom:8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .alpha button{border:none;background:#fff;border-radius:6px;min-width:26px;height:28px;font-family:inherit;font-weight:bold;font-size:.8rem;cursor:pointer;color:var(--noir,#222);padding:0 4px}
+  .alpha button:hover:not(:disabled){background:var(--or,#c9a54a)}
+  .alpha button:disabled{opacity:.25;cursor:default}
+  .eq-carte[data-lettre]{scroll-margin-top:125px}
   .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
   .eq-carte{background:#fff;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:flex-start}
   .eq-logo{flex:none;cursor:pointer;position:relative}
@@ -207,7 +214,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · un seul nom par club 🧹</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · lettres A → Z 🔤</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -242,6 +249,7 @@
     <div id="diagBox" style="display:none;background:#fff8e1;border:1px solid #e0c060;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:.8rem;color:#7a5a00"></div>
 
     <div id="doublonsBox"></div>
+    <div id="alphaBar"></div>
     <div id="eqListe"></div>
     <input type="file" id="fileLogo" accept="image/*" hidden>
   </div>
@@ -1208,6 +1216,24 @@ function brancherBarreSuppression(){
   });
 }
 
+/* ===== Barre des lettres (idee de Joris) =====
+   A B C ... Z : un clic emmene au premier club qui commence par cette lettre.
+   « # » pour les noms qui commencent par un chiffre ou un signe. */
+function lettreDe(nom){
+  const c=(nom||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/^[^A-Z0-9]+/,'').charAt(0);
+  return /[A-Z]/.test(c) ? c : '#';
+}
+function dessinerAlpha(noms){
+  const bar=document.getElementById('alphaBar'); if(!bar) return;
+  if(modeSuppr || !noms || noms.length<15){ bar.innerHTML=''; return; }
+  const dispo=new Set(noms.map(lettreDe));
+  bar.innerHTML=`<div class="alpha">`+['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l=>
+    `<button type="button" data-alpha="${l}" ${dispo.has(l)?'':'disabled'} title="${l==='#'?'Clubs qui commencent par un chiffre':'Clubs en '+l}">${l}</button>`).join('')+`</div>`;
+  bar.querySelectorAll('[data-alpha]').forEach(b=>b.addEventListener('click',()=>{
+    const c=document.querySelector(`#eqListe .eq-carte[data-lettre="${b.dataset.alpha}"]`);
+    if(c) c.scrollIntoView({behavior:'smooth', block:'start'});
+  }));
+}
 function buildListe(){
   afficherDoublons();
   const chgLieux = migrerLieux();
@@ -1252,9 +1278,11 @@ function buildListe(){
     return;
   }
   if(!noms.length){
+    dessinerAlpha([]);
     box.innerHTML=`<div class="empty">Aucun club ne correspond à « ${esc(filtre)} ».</div>`;
     return;
   }
+  dessinerAlpha(noms);
   if(modeSuppr){
     box.innerHTML = htmlListeSuppression(noms);
     brancherSuppression();
@@ -1265,10 +1293,12 @@ function buildListe(){
     return;
   }
   const nbLogos=Object.values(biblio.equipes).filter(e=>e.logo).length;
+  const premiers=new Set();
   box.innerHTML=`<div class="eq-grid">`+noms.map(n=>{
     const inf=biblio.equipes[n];
     const ou = htmlUsageClub(n);
-    return `<div class="eq-carte">
+    const L=lettreDe(n), marque = premiers.has(L) ? '' : (premiers.add(L), ` data-lettre="${L}"`);
+    return `<div class="eq-carte"${marque}>
       <span class="eq-logo" data-logo="${esc(n)}" title="Cliquer pour ${inf.logo?'changer':'ajouter'} le logo">
         ${htmlLogo(n,48)}
         <span class="chg">${inf.logo?'changer':'+ logo'}</span>
