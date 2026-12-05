@@ -241,6 +241,11 @@ sinon l'ordre alphabétique (avant : le premier venu, qui variait d'un appareil 
 Mes équipes affiche un bandeau « 🧹 Ranger » (`doublonsFff`/`rangerDoublons`, sur clic seulement) :
 garde le nom utilisé dans les carnets, regroupe équipes et terrains, pierre tombale sur l'autre.
 Ne touche à rien si les deux noms sont utilisés dans les carnets.
+**Noms tapés par Joris gardés** (6 déc) : avant le calendrier officiel / Tout mettre à jour,
+`fcAssocierTapees` relie chaque nom de la poule à UNE équipe FFF (`fcCleCote` = cl|code) :
+même n° FFF, sinon mots proches (`fcMotsProches` : préfixes « MONTB. », initiales « O. »,
+sigles « VF »), même numéro d'équipe (`fcNumTape` : « EQUIPE 2 » ou chiffre final « NANTES FC 2 »).
+Seulement si l'association est unique dans les deux sens ; sinon nom de la FFF.
 
 **Ordre des poules** (5 déc) : flèches ◀ ▶ dans l'en-tête d'une poule (si le championnat en a
 plusieurs), `data-pmonter`/`data-pdescendre`, échangent la poule avec sa voisine dans `d.poules`.

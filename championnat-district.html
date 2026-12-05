@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · poules à trier ◀▶</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 6 déc · tes noms gardés ✍️</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4460,10 +4460,78 @@ async function fcMatchsDePoule(k, cl, msClub, ecrire){
   return {ms, partiel:!complet, ph:k.ph, gp:k.gp, clubParClub:true};
 }
 /* Matchs de la Federation -> matchs du carnet (noms du carnet, journee, date, heure, score) */
+/* ===== Garder les noms que Joris a tapes (decembre 2026) =====
+   Joris ecrit les equipes de la poule en recopiant fff.fr (« NANTES FC 2 », « Dijon FCO »),
+   puis prend le calendrier officiel. Avant, un nom tape qui n'etait pas EXACTEMENT celui de
+   Mes equipes (meme club, « EQUIPE n ») etait remplace par le nom de la Federation, et le
+   nom de Joris disparaissait de la poule. On associe donc d'abord chaque nom tape a UNE
+   equipe de la Federation : meme n° FFF, sinon memes mots (la FFF coupe les mots :
+   « MONTB. » = « MONTBELIARD »), et meme numero d'equipe. Une association douteuse
+   (deux equipes possibles) n'est pas faite : on garde alors le nom de la Federation. */
+const FC_MOTS_VIDES=new Set(['FC','AS','US','SC','ES','CS','AC','RC','SA','AJ','OC','CA','UF','FOOTBALL','FOOT','CLUB','SPORT','SPORTS','SPORTIF','SPORTIVE','STADE','OLYMPIQUE','ASSOCIATION','UNION','ENTENTE','ATHLETIC','EQUIPE','SENIOR','SENIORS','FEMININES','FEMININE','DE','DU','DES','LA','LE','LES','ET','ST','STE']);
+function fcMotsNom(t, tous){
+  return fcNormNom(t).replace(/\bU\s?\d{2}\b/g,' ').split(/[^A-Z0-9]+/).filter(m=>m && !/^\d+$/.test(m) && (tous || !FC_MOTS_VIDES.has(m)));
+}
+// numero d'equipe d'un nom tape : « EQUIPE 2 », sinon un chiffre seul a la fin (« NANTES FC 2 »)
+function fcNumTape(l){
+  const n=ffNumEquipe(l); if(n) return n;
+  const club=String(l).split(' \u2014 ')[0];
+  const m=fcNormNom(club).match(/\s([1-9])\s*$/);
+  return m ? +m[1] : 1;
+}
+function fcMotsProches(a, b, aTous, bTous){
+  // mots en commun (egal, debut de mot de 3 lettres et +, ou initiale « O. » = « OLYMPIQUE »),
+  // et sigle « VF » = « VENDEE FOOTBALL ». Il faut au moins un vrai mot commun ; la note
+  // est la part des mots retrouves. L'unicite est verifiee ensuite (fcAssocierTapees).
+  if(!a.length || !b.length) return 0;
+  const pareil=(x,y)=>x===y || (x.length>=3 && y.startsWith(x)) || (y.length>=3 && x.startsWith(y))
+                     || (x.length===1 && y.startsWith(x)) || (y.length===1 && x.startsWith(y));
+  const sigle=(x,mots)=>x.length>=2 && x.length<=4 && mots.length>=x.length &&
+    mots.some((_,i)=>mots.slice(i,i+x.length).map(m=>m[0]).join('')===x);
+  let vrais=0, trouves=0;
+  a.forEach(x=>{ const y=b.find(y=>pareil(x,y)); if(y){ trouves++; if(Math.min(x.length,y.length)>=3) vrais++; } else if(sigle(x,bTous||b)) trouves++; });
+  b.forEach(y=>{ if(!a.some(x=>pareil(x,y)) && sigle(y,aTous||a)) trouves++; });
+  return vrais ? trouves/Math.max(a.length, b.length) : 0;
+}
+function fcAssocierTapees(cotes, cat, dejaLa){
+  const choix=new Map(), pris=new Set();
+  // 1) ce qui se reconnait deja tout seul (meme nom que Mes equipes)
+  cotes.forEach((cote,k)=>{ const r=fcNomCarnet(cote, cat, dejaLa); if(dejaLa.includes(r.nom)){ choix.set(k, r.nom); pris.add(r.nom); } });
+  const libres=dejaLa.filter(l=>!pris.has(l) && !/\bexempt\b/i.test(l));
+  const restes=[...cotes.keys()].filter(k=>!choix.has(k));
+  if(!libres.length || !restes.length) return choix;
+  // 2) les autres noms tapes : note de ressemblance avec chaque equipe restante
+  const note=(l,k)=>{
+    const cote=cotes.get(k), cl=ffClub(cote), code=+((cote||{}).code||1);
+    if(fcNumTape(l)!==code) return 0;
+    const tc=ffCategorie(l); if(cat && tc && tc!==cat) return 0;
+    if(cl && fcFffDuClub(clubDeNom(l))===cl) return 2;              // meme n° FFF : sur
+    const brut=String(l).split(' \u2014 ')[0], mots=fcMotsNom(brut), tous=fcMotsNom(brut, true);
+    const club=Object.keys(biblio.equipes).find(n=>fcFffDuClub(n)===cl);
+    const noms=[cote.short_name, cote.short_name_ligue, cote.short_name_federation, cote.name, club].filter(Boolean);
+    return Math.max(0, ...noms.map(n=>fcMotsProches(mots, fcMotsNom(n), tous, fcMotsNom(n, true))));
+  };
+  const notes=libres.map(l=>restes.map(k=>note(l,k)));
+  libres.forEach((l,i)=>{
+    const ligne=notes[i], best=Math.max(...ligne); if(best<=0) return;
+    const j=ligne.indexOf(best);
+    if(ligne.filter(v=>v===best).length>1) return;                    // deux equipes possibles
+    const colonne=notes.map(r=>r[j]);
+    if(colonne.filter(v=>v===best).length>1 || Math.max(...colonne)>best) return; // un autre nom lui va mieux
+    if(!choix.has(restes[j])){ choix.set(restes[j], l); }
+  });
+  return choix;
+}
+// une equipe de la Federation : son club (n° FFF) et son numero d'equipe
+function fcCleCote(c){ const cl=ffClub(c); return (cl ? cl : 'n:'+((c||{}).short_name||''))+'|'+(+((c||{}).code||1)); }
 function fcConstruireListe(ms, cat, dejaLa){
   const inconnus=new Set();
+  const cotes=new Map();
+  ms.forEach(x=>[x.home,x.away].forEach(c=>{ if(c) cotes.set(fcCleCote(c), c); }));
+  const tapes=fcAssocierTapees(cotes, cat, dejaLa||[]);
+  const nomDe=c=>{ const t=tapes.get(fcCleCote(c)); return t ? {nom:t, connu:true} : fcNomCarnet(c, cat, dejaLa); };
   let liste=ms.filter(x=>x.home && x.away).map(x=>{
-    const a=fcNomCarnet(x.home, cat, dejaLa), b=fcNomCarnet(x.away, cat, dejaLa);
+    const a=nomDe(x.home), b=nomDe(x.away);
     if(!a.connu) inconnus.add(a.nom); if(!b.connu) inconnus.add(b.nom);
     const joue = x.home_score!==null && x.home_score!==undefined && x.away_score!==null && x.away_score!==undefined;
     const reporte = !x.date || /report/i.test(x.status_label||'') || (x.seems_postponed && x.seems_postponed!=='N');
