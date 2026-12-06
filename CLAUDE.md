@@ -246,6 +246,13 @@ Ne touche à rien si les deux noms sont utilisés dans les carnets.
 même n° FFF, sinon mots proches (`fcMotsProches` : préfixes « MONTB. », initiales « O. »,
 sigles « VF »), même numéro d'équipe (`fcNumTape` : « EQUIPE 2 » ou chiffre final « NANTES FC 2 »).
 Seulement si l'association est unique dans les deux sens ; sinon nom de la FFF.
+**Options de la Fédération** (6 déc, `state.fcOptions`, synchronisées) : `dates` =
+`'passes'` (défaut : seulement un match passé sans date — Joris écrit la date le jour du match),
+`'toutes'` ou `'aucune'` ; `scores` ; `ajouter` (matchs manquants). `fcDateAPoser(id, m)` décide,
+utilisé par `fcAppliquer` et `fcFusionner`. Réglables dans l'aperçu de l'import, dans la fenêtre
+« Tout mettre à jour » (qui attend « 🔄 Lancer ») et dans « ☁ Synchro & sauvegardes »
+(`htmlFcOptions` / `brancherFcOptions`). ⚠️ `normalize()` sert avant la définition des constantes
+de la Fédération : n'y utiliser que des littéraux.
 
 **Ordre des poules** (5 déc) : flèches ◀ ▶ dans l'en-tête d'une poule (si le championnat en a
 plusieurs), `data-pmonter`/`data-pdescendre`, échangent la poule avec sa voisine dans `d.poules`.

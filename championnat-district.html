@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 6 déc · tes noms gardés ✍️</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 6 déc · dates des matchs passés 📅</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -1081,6 +1081,44 @@ let curVue = {};     // pouleId -> "matchs" | "classement" | "buteurs" | "fairpl
 let curPoule = {};   // divisionId -> pouleId actif (quel onglet de poule est ouvert)
 let curJournee = {}; // pouleId -> numéro de journée affichée
 
+/* ===== Options de la Federation (idee de Joris, 6 dec) =====
+   Joris ecrit la date d'un match le jour ou il est joue. Par defaut, le calendrier
+   officiel et « Tout mettre a jour » ne remplissent donc que la date des matchs DEJA
+   PASSES qui n'en ont pas ; une date deja ecrite n'est jamais changee. Les options sont
+   dans le carnet (state.fcOptions) : les memes sur l'ordinateur et sur le telephone. */
+var FC_OPTIONS_DEFAUT={dates:'passes', scores:true, ajouter:true};
+function fcOpt(){ return Object.assign({}, FC_OPTIONS_DEFAUT, (typeof state!=='undefined' && state && state.fcOptions)||{}); }
+/* La date officielle va-t-elle dans ce match ? */
+function fcDateAPoser(id, m){
+  if(!m.date || estReporte(id)) return false;
+  const o=fcOpt(), deja=(state.dates[id]||{}).date;
+  if(o.dates==='aucune') return false;
+  if(o.dates==='toutes') return deja!==m.date || (m.heure && (state.dates[id]||{}).time!==m.heure);
+  return !deja && m.date < aujourdhuiISO();          // 'passes' : match passe, sans date
+}
+let fcOptNum=0;   // nom unique du groupe de boutons (la fenetre Synchro peut aussi les afficher)
+function htmlFcOptions(){
+  const o=fcOpt(), nom='fcOptDates'+(++fcOptNum);
+  const r=(v,t)=>`<label class="fc-ligne" style="justify-content:flex-start;gap:6px"><input type="radio" name="${nom}" value="${v}" ${o.dates===v?'checked':''}> ${t}</label>`;
+  return `<div class="fc-options" style="background:var(--craie);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:.85rem">
+    <b>⚙️ Ce que la Fédération a le droit de remplir</b>
+    <div style="margin-top:4px">📅 <b>Dates :</b></div>
+    ${r('passes',"seulement les matchs déjà passés qui n'ont pas de date <small>(conseillé : tu écris la date le jour du match)</small>")}
+    ${r('toutes','toutes les dates officielles, même celles des matchs à venir')}
+    ${r('aucune','aucune date')}
+    <label class="fc-ligne" style="justify-content:flex-start;gap:6px"><input type="checkbox" data-opt="scores" ${o.scores?'checked':''}> ⚽ les scores des matchs joués (jamais à la place d'un score que tu as écrit)</label>
+    <label class="fc-ligne" style="justify-content:flex-start;gap:6px"><input type="checkbox" data-opt="ajouter" ${o.ajouter?'checked':''}> ➕ les matchs qui manquent dans ta poule (« Tout mettre à jour »)</label>
+  </div>`;
+}
+function brancherFcOptions(racine){
+  const z=(racine||document).querySelector('.fc-options'); if(!z) return;
+  const maj=()=>{
+    const d=z.querySelector('input[type=radio]:checked');
+    state.fcOptions=Object.assign(fcOpt(), {dates:d?d.value:'passes', scores:z.querySelector('[data-opt=scores]').checked, ajouter:z.querySelector('[data-opt=ajouter]').checked});
+    save();
+  };
+  z.querySelectorAll('input').forEach(i=>i.addEventListener('change',maj));
+}
 function normalize(s){
   const st = {
     divisions: Array.isArray(s.divisions) ? s.divisions : [],
@@ -1091,7 +1129,8 @@ function normalize(s){
     favs: Array.isArray(s.favs) ? s.favs : [],
     aVoir: s.aVoir || {},         // matchs que Joris a decide d'aller voir
     batons: Array.isArray(s.batons) ? s.batons : [],
-    corbeille: Array.isArray(s.corbeille) ? s.corbeille : []   // ce que Joris a supprime, pour pouvoir le remettre
+    corbeille: Array.isArray(s.corbeille) ? s.corbeille : [],   // ce que Joris a supprime, pour pouvoir le remettre
+    fcOptions: Object.assign({dates:'passes', scores:true, ajouter:true}, s.fcOptions||{})   // (pas FC_OPTIONS_DEFAUT : normalize sert avant sa ligne)   // ce que la Federation a le droit de remplir
   };
   st.divisions.forEach(d=>{
     if(!d.id) d.id = uid();
@@ -4587,15 +4626,16 @@ async function fcLirePoule(g, msClub, cl){
     ${devine?'<br>ℹ️ Journées rangées d\'après les dates.':''}
     ${inconnus.size?`<br><span class="fc-inconnu">ℹ️ ${inconnus.size} équipe${inconnus.size>1?'s':''} pas encore reliée${inconnus.size>1?'s':''} dans « Mes équipes » (gardée${inconnus.size>1?'s':''} avec le nom de la Fédération) : ${[...inconnus].map(esc).join(', ')}.</span>`:''}
     <div class="fc-apercu">${Object.keys(parJ).map(j=>`<b>Journée ${j}</b>`+parJ[j].map(m=>`${m.date?dateCourte(m.date)+' · ':''}${esc(m.dom)} – ${esc(m.ext)}${m.reporte?' <small>(reporté)</small>':''}`).join('<br>')).join('')}</div>
-    ${liste.some(m=>m.bd!=='')?`<label class="fc-ligne" style="justify-content:flex-start"><input type="checkbox" id="fcScores" checked> Mettre aussi les scores des ${liste.filter(m=>m.bd!=='').length} matchs déjà joués (sans toucher aux scores que tu as écrits)</label>`:''}
+    ${htmlFcOptions()}
     <div style="text-align:right"><button class="act grey" id="fcDiagBtn" title="Envoie à papa ce que la Fédération a répondu">📨 Envoyer le diagnostic</button> <button class="act" id="fcAppliquer">📥 Mettre ce calendrier dans « ${esc(p.nom)} »</button></div>`);
   fcDiag.resultat={matchs:liste.length, journees:nbJ, partiel, devine, inconnus:[...inconnus]};
   document.getElementById('fcAppliquer').addEventListener('click',()=>fcAppliquer(liste));
+  brancherFcOptions(document.getElementById('fcEtat'));
   document.getElementById('fcDiagBtn').addEventListener('click',fcEnvoyerDiag);
 }
 function fcAppliquer(liste){
   const p=getPoule(fcPoule); if(!p) return;
-  const avecScores=!!(document.getElementById('fcScores')||{}).checked;
+  const avecScores=fcOpt().scores;
   if(!confirm(`Le calendrier de « ${p.nom} » va être remplacé par le calendrier officiel (${liste.length} matchs).\n\nLes scores déjà saisis sont gardés. On continue ?`)) return;
   let scoresMis=0;
   const anciens=p.matchs.slice(), pris=new Set();
@@ -4604,9 +4644,9 @@ function fcAppliquer(liste){
     const a=anciens.find(x=>!pris.has(x.id) && x.dom===m.dom && x.ext===m.ext);
     const id = a ? a.id : p.id+'_'+m.j+'_'+uid();
     if(a) pris.add(a.id);
-    // la date officielle l'emporte, sauf pour un match que Joris a marque reporte
+    // date officielle selon les options (par defaut : seulement un match passe sans date)
     const dt=state.dates[id]||{};
-    if(m.date && !estReporte(id)) state.dates[id]=Object.assign({}, dt, {date:m.date}, m.heure ? {time:m.heure} : {});
+    if(fcDateAPoser(id, m)) state.dates[id]=Object.assign({}, dt, {date:m.date}, m.heure ? {time:m.heure} : {});
     // score officiel d'un match joue, seulement si Joris n'a rien ecrit pour ce match
     const sc=state.scores[id]||{};
     if(avecScores && m.bd!=='' && !num(sc.h) && !num(sc.a)){ state.scores[id]=Object.assign({}, sc, {h:m.bd, a:m.be}); scoresMis++; }
@@ -4645,15 +4685,16 @@ function fcPoulesAMettreAJour(){
 function fcFusionner(p, liste){
   let ajoutes=0, scores=0, dates=0, deplaces=0;
   liste.forEach(m=>{
+    const o=fcOpt();
     let x=p.matchs.find(y=>y.dom===m.dom && y.ext===m.ext);
-    if(!x){ x={id:p.id+'_'+m.j+'_'+uid(), j:m.j, dom:m.dom, ext:m.ext}; p.matchs.push(x); ajoutes++; }
+    if(!x){ if(!o.ajouter) return; x={id:p.id+'_'+m.j+'_'+uid(), j:m.j, dom:m.dom, ext:m.ext}; p.matchs.push(x); ajoutes++; }
     else if(m.j && x.j!==m.j){ x.j=m.j; deplaces++; }
-    if(m.date && !estReporte(x.id)){
+    if(fcDateAPoser(x.id, m)){
       const dt=state.dates[x.id]||{};
-      if(dt.date!==m.date || (m.heure && dt.time!==m.heure)){ state.dates[x.id]=Object.assign({}, dt, {date:m.date}, m.heure?{time:m.heure}:{}); dates++; }
+      state.dates[x.id]=Object.assign({}, dt, {date:m.date}, m.heure?{time:m.heure}:{}); dates++;
     }
     const sc=state.scores[x.id]||{};
-    if(m.bd!=='' && !num(sc.h) && !num(sc.a)){ state.scores[x.id]=Object.assign({}, sc, {h:m.bd, a:m.be}); scores++; }
+    if(o.scores && m.bd!=='' && !num(sc.h) && !num(sc.a)){ state.scores[x.id]=Object.assign({}, sc, {h:m.bd, a:m.be}); scores++; }
   });
   if(ajoutes) p.equipes=[...new Set([...(p.equipes||[]), ...p.matchs.flatMap(m=>[m.dom,m.ext]).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
   return {ajoutes, scores, dates, deplaces};
@@ -4661,7 +4702,11 @@ function fcFusionner(p, liste){
 async function fcMajTout(){
   const box=document.getElementById('fcCorps');
   document.getElementById('fcModal').hidden=false;
-  box.innerHTML=`<p class="hint">🔄 Mise à jour depuis la Fédération : nouveaux scores, dates et matchs manquants. Rien n'est effacé, et un score que tu as écrit n'est jamais remplacé.</p><div class="fc-apercu" id="fcMajLog"></div><div class="hint" id="fcMajEtat"></div>`;
+  box.innerHTML=`<p class="hint">🔄 Mise à jour depuis la Fédération. Rien n'est effacé, et un score que tu as écrit n'est jamais remplacé.</p>${htmlFcOptions()}
+    <div style="text-align:right"><button class="act" id="fcMajGo">🔄 Lancer la mise à jour</button></div><div class="fc-apercu" id="fcMajLog"></div><div class="hint" id="fcMajEtat"></div>`;
+  brancherFcOptions(box);
+  await new Promise(ok=>document.getElementById('fcMajGo').addEventListener('click',ok,{once:true}));
+  document.getElementById('fcMajGo').disabled=true;
   const log=t=>{ const l=document.getElementById('fcMajLog'); if(l){ l.innerHTML+=t+'<br>'; l.scrollTop=l.scrollHeight; } };
   if(!fcAnnuaire && sb){ try{ fcAnnuaire=await nuageLireUne('annuaire_fff'); }catch(e){} }
   const aFaire=fcPoulesAMettreAJour();
@@ -5790,7 +5835,9 @@ document.getElementById('btnSync').addEventListener('click',()=>{
   const nm=state.divisions.reduce((s,d)=>s+d.poules.reduce((x,p)=>x+p.matchs.length,0),0);
   document.getElementById('syncInfo').innerHTML=
     `Ton carnet contient <strong>${n}</strong> championnat${n>1?'s':''}, <strong>${np}</strong> poule${np>1?'s':''} et <strong>${nm}</strong> match${nm>1?'s':''}.<br><br>
-     Tu peux aussi garder une copie sur ton appareil avec « ↓ Exporter ».`;
+     Tu peux aussi garder une copie sur ton appareil avec « ↓ Exporter ».<br><br>
+     <b>📥 Calendrier officiel et 🔄 Tout mettre à jour</b>${htmlFcOptions()}`;
+  brancherFcOptions(document.getElementById('syncInfo'));
   document.getElementById('syncModal').hidden=false;
 });
 document.getElementById('syncClose').addEventListener('click',()=>document.getElementById('syncModal').hidden=true);
