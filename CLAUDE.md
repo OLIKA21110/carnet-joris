@@ -253,6 +253,8 @@ utilisé par `fcAppliquer` et `fcFusionner`. Réglables dans l'aperçu de l'impo
 « Tout mettre à jour » (qui attend « 🔄 Lancer ») et dans « ☁ Synchro & sauvegardes »
 (`htmlFcOptions` / `brancherFcOptions`). ⚠️ `normalize()` sert avant la définition des constantes
 de la Fédération : n'y utiliser que des littéraux.
+Le 6 déc, à la demande d'Olivier, `outils/effacer-dates-futures.py` (robot ponctuel, retiré
+ensuite) a effacé les 2 103 dates des matchs à venir sans score posées par les premiers imports.
 
 **Ordre des poules** (5 déc) : flèches ◀ ▶ dans l'en-tête d'une poule (si le championnat en a
 plusieurs), `data-pmonter`/`data-pdescendre`, échangent la poule avec sa voisine dans `d.poules`.
