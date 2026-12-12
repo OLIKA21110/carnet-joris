@@ -264,6 +264,11 @@ Même principe que ▲ ▼ pour l'ordre des championnats.
 `lettreDe`, accents ignorés, « # » pour chiffres) au-dessus de la liste, dès 15 clubs affichés ;
 la 1re carte de chaque lettre porte `data-lettre`, un clic y fait défiler. Lettres sans club grisées.
 
+**Choix d'une équipe dans les coupes** (12 déc) : dès que Joris tape, `remplirSuggestions` met la
+liste des clubs trouvés JUSTE sous le champ et les filtres (type, catégorie, département) après ;
+sans texte, l'ordre d'avant. Au focus, le champ remonte en haut de la fenêtre (le clavier du
+téléphone cachait la liste).
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.
