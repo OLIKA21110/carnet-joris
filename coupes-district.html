@@ -525,7 +525,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 12 déc · clubs sous le doigt 👆</span></h1>
+    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 19 déc · + match en bas ⬇️</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -1659,6 +1659,11 @@ ${htmlRepMatch(m)}${htmlArrMatch(m)}${htmlResvMatch(m)}${htmlFaceAFace(m)}${html
     }
     html+=`</div>`;
   });
+  // Idee de Joris n°22 : ajouter les matchs au fur et a mesure SOUS la liste, comme dans
+  // le championnat, sans remonter tout en haut du tour.
+  html+=`<div style="text-align:center;margin-top:8px">
+    <button class="mini gold" data-addmatch="${t.id}">+ Ajouter un match à ce tour</button>
+  </div>`;
   html+=`</div>`;
   return html;
 }

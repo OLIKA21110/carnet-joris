@@ -268,6 +268,8 @@ la 1re carte de chaque lettre porte `data-lettre`, un clic y fait défiler. Lett
 liste des clubs trouvés JUSTE sous le champ et les filtres (type, catégorie, département) après ;
 sans texte, l'ordre d'avant. Au focus, le champ remonte en haut de la fenêtre (le clavier du
 téléphone cachait la liste).
+Idée n°22 (19 déc) : bouton « + Ajouter un match à ce tour » aussi SOUS la liste des matchs d'un
+tour (seulement s'il y a déjà des matchs), comme « + Ajouter un match à cette journée » du championnat.
 
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
