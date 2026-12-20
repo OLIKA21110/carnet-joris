@@ -525,7 +525,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 19 déc · + match en bas ⬇️</span></h1>
+    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -3573,6 +3573,40 @@ function catsEquipe(nom){
   const inf=biblio.equipes[nom];
   return (inf && Array.isArray(inf.cats)) ? inf.cats : [];
 }
+/* Idee de Joris n°23 (20 dec) : il tape le nom complet d'un club (« OLYMPIQUE LYONNAIS »)
+   et retrouve le nom qu'il avait mis (« OL »). Le nom complet s'ecrit dans « Mes equipes »
+   (biblio.equipes[club].nomComplet) ; la recherche ignore accents et majuscules. */
+function sansAccentsMin(t){
+  // « Saint-Étienne », « saint etienne » et « ST.ETIENNE » se ressemblent : accents enleves,
+  // tirets, points et apostrophes comptent comme des espaces
+  return String(t||"").normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function nomCompletClub(club){
+  const inf=(biblio.equipes||{})[club];
+  return (inf && inf.nomComplet) ? String(inf.nomComplet) : "";
+}
+function choixCorrespond(x, tape){
+  const f=sansAccentsMin(tape);
+  if(!f) return true;
+  return sansAccentsMin(x.label).includes(f) || sansAccentsMin(x.club).includes(f)
+      || sansAccentsMin(nomCompletClub(x.club)).includes(f);
+}
+/* Joris a tape le nom complet en entier sans cliquer dans la liste : on remet le nom
+   qu'il avait choisi pour ce club, sinon un deuxieme club apparaitrait dans « Mes equipes ».
+   Seulement si un seul club porte ce nom complet et qu'aucun club ne s'appelle deja ainsi. */
+function clubDuNomComplet(texte){
+  const t=(texte||"").trim();
+  if(!t || (biblio.equipes||{})[t]) return t;
+  const f=sansAccentsMin(t);
+  const trouves=Object.keys(biblio.equipes||{}).filter(c=>sansAccentsMin(nomCompletClub(c))===f);
+  return trouves.length===1 ? trouves[0] : t;
+}
+/* petit rappel gris du nom complet, a cote du nom choisi par Joris */
+function htmlNomComplet(club){
+  const nc=nomCompletClub(club);
+  return nc ? ` <small style="color:#888;font-weight:normal">(${esc(nc)})</small>` : "";
+}
 /* Liste des choix : chaque club seul + chacune de ses équipes internes (CLUB — Catégorie Nom) */
 function listeChoixEquipes(){
   const res=[]; // {label, club, cat}
@@ -3629,7 +3663,7 @@ function remplirSuggestions(boxId, inputId){
     (curCat==="" || x.cat===curCat)
     && (curType==="" || x.type===curType)
     && (curDept==="" || x.dept===curDept)
-    && (!tape || x.label.toLowerCase().includes(tape) || x.club.toLowerCase().includes(tape)));
+    && choixCorrespond(x, tape));
   let html=`<span class="sg-lab">Tape le nom du club ci-dessus, ou clique dans la liste :</span>`;
   // Idee de Joris (12 dec) : sur le telephone, les filtres (type, categorie, departement)
   // poussaient la liste sous le clavier et il fallait descendre pour voir les clubs.
@@ -3670,7 +3704,7 @@ function remplirSuggestions(boxId, inputId){
     }
   }else{
     html+=`<div class="sg-liste">`+visibles.map(x=>{
-      return `<button class="sg" data-eq="${esc(x.label)}" data-input="${inputId}">${htmlLogo(x.club,18)}${esc(x.label)}</button>`;
+      return `<button class="sg" data-eq="${esc(x.label)}" data-input="${inputId}">${htmlLogo(x.club,18)}${esc(x.label)}${htmlNomComplet(x.club)}</button>`;
     }).join("")+`</div>`;
   }
   box.innerHTML = tape ? html0+html+filtres : html0+filtres+html;
@@ -3709,6 +3743,7 @@ function brancherRechercheEquipe(inputId, boxId){
   });
 }
 document.getElementById('matchSave').addEventListener('click',()=>{
+  ['matchDom','matchExt'].forEach(id=>{ const c=document.getElementById(id); if(c) c.value=clubDuNomComplet(c.value); });
   if(exemptDuTour){
     const nom=document.getElementById('matchDom').value.trim();
     if(!nom){ alert("Écris l'équipe exempte."); return; }

@@ -58,6 +58,8 @@
   .eq-logo:hover .chg{display:flex}
   .eq-corps{flex:1;min-width:0}
   .eq-nom{font-weight:bold;font-size:.92rem;word-break:break-word;margin-bottom:4px;cursor:pointer}
+  .eq-nc{width:100%;box-sizing:border-box;border:1px solid #e2e2e8;border-radius:6px;padding:4px 8px;font-family:inherit;font-size:.78rem;margin-bottom:6px;color:#444}
+  .eq-nc:focus{outline:none;border-color:var(--rouge)}
   .eq-nom:hover{color:var(--rouge)}
   .rename-ic{font-size:.75rem;opacity:.5}
   .cat-choix{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;background:#fff;border-radius:8px;padding:8px 11px}
@@ -214,7 +216,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · lettres A → Z 🔤</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -275,14 +277,28 @@ window.addEventListener('error', function(ev){
 /* ===== RECHERCHE AUTONOME (prioritaire, ne dépend de rien d'autre) =====
    Branchée tout de suite pour qu'elle marche même si le reste du script a un souci.
    Elle masque/affiche les cartes déjà présentes selon le texte tapé. */
+/* Idees de Joris n°24 et 25 (20 dec) : il note le nom complet du club (« OLYMPIQUE
+   LYONNAIS » pour « OL ») et veut le retrouver en le tapant. La recherche regarde donc
+   le nom ET le nom complet, sans tenir compte des accents ni des majuscules. */
+function sansAccentsMin(t){
+  // « Saint-Étienne », « saint etienne » et « ST.ETIENNE » se ressemblent : accents enleves,
+  // tirets, points et apostrophes comptent comme des espaces
+  return String(t||"").normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function texteRechercheClub(n){
+  const inf=(biblio.equipes||{})[n]||{};
+  return sansAccentsMin(n+' '+(inf.nomComplet||''));
+}
 function appliquerFiltreRecherche(){
   const champ=document.getElementById('chercher');
-  const f = champ ? (champ.value||"").toLowerCase().trim() : "";
+  const f = champ ? sansAccentsMin(champ.value) : "";
   const cartes = document.querySelectorAll('#eqListe .eq-carte');
   let visibles=0, total=cartes.length;
   cartes.forEach(function(c){
     const nomEl = c.querySelector('.eq-nom');
-    const nom = (nomEl ? nomEl.textContent : c.textContent || "").toLowerCase();
+    const nom = c.dataset.cherche!==undefined ? c.dataset.cherche
+              : sansAccentsMin(nomEl ? nomEl.textContent : c.textContent);
     const ok = (f==="" || nom.includes(f));
     c.style.display = ok ? "" : "none";
     if(ok) visibles++;
@@ -1148,7 +1164,7 @@ function htmlListeSuppression(noms){
     const nb = ((biblio.equipes[n]||{}).equipes||[]).length;
     const ou = supOu(n);
     const mot = joue ? (ou||'joue') : (nb ? nb+' \u00e9q.' : 'vide');
-    return '<div class="eq-carte sup-ligne '+(bloque?'bloc ':'')+(selSuppr.has(n)?'pris':'')+'" data-sup="'+esc(n)+'"'
+    return '<div class="eq-carte sup-ligne '+(bloque?'bloc ':'')+(selSuppr.has(n)?'pris':'')+'" data-sup="'+esc(n)+'" data-cherche="'+esc(texteRechercheClub(n))+'"'
       + (joue?' title="'+esc(ou)+'"':'')+'>'
       + '<input type="checkbox" '+(bloque?'disabled ':'')+(selSuppr.has(n)?'checked':'')+'>'
       + htmlLogo(n,32)
@@ -1250,8 +1266,8 @@ function buildListe(){
   let noms=Object.keys(biblio.equipes).sort((a,b)=>a.localeCompare(b));
   const total=noms.length;
   if(filtre){
-    const f=filtre.toLowerCase();
-    noms=noms.filter(n=>n.toLowerCase().includes(f));
+    const f=sansAccentsMin(filtre);
+    noms=noms.filter(n=>texteRechercheClub(n).includes(f));
   }
   if(filtreSport) noms=noms.filter(n=>sportDuClub(n)===filtreSport);
   // la ligne de filtre ne sert que si les deux sports sont presents
@@ -1298,13 +1314,16 @@ function buildListe(){
     const inf=biblio.equipes[n];
     const ou = htmlUsageClub(n);
     const L=lettreDe(n), marque = premiers.has(L) ? '' : (premiers.add(L), ` data-lettre="${L}"`);
-    return `<div class="eq-carte"${marque}>
+    return `<div class="eq-carte"${marque} data-cherche="${esc(texteRechercheClub(n))}">
       <span class="eq-logo" data-logo="${esc(n)}" title="Cliquer pour ${inf.logo?'changer':'ajouter'} le logo">
         ${htmlLogo(n,48)}
         <span class="chg">${inf.logo?'changer':'+ logo'}</span>
       </span>
       <span class="eq-corps">
         <div class="eq-nom" data-rename="${esc(n)}" title="Cliquer pour renommer le club">${esc(n)} <span class="rename-ic">✎</span></div>
+        <input class="eq-nc" data-nomcomplet="${esc(n)}" value="${esc(inf.nomComplet||"")}" maxlength="80"
+               placeholder="📛 nom complet du club (ex. Olympique Lyonnais)"
+               title="Écris ici le vrai nom du club en entier : tu pourras le retrouver en le tapant, ici et dans tes championnats et tes coupes.">
         ${htmlSportClub(n)}
         <div class="eq-lieux">
           ${assurerLieux(inf).map((l,i)=>`
@@ -1532,6 +1551,13 @@ function brancher(){
     const inf=biblio.equipes[b.dataset.sport]; if(!inf) return;
     inf.sport=b.dataset.val;
     sauverBiblio(); buildListe();
+  }));
+  document.querySelectorAll('[data-nomcomplet]').forEach(inp=>inp.addEventListener('input',()=>{
+    const n=inp.dataset.nomcomplet, inf=biblio.equipes[n]; if(!inf) return;
+    const v=inp.value.replace(/\s+/g,' ').trim();
+    if(v) inf.nomComplet=v; else delete inf.nomComplet;
+    const carte=inp.closest('.eq-carte'); if(carte) carte.dataset.cherche=texteRechercheClub(n);
+    sauverBiblio();          // pas de redessin : Joris garde le curseur ou il est
   }));
   document.querySelectorAll('[data-dept]').forEach(sel=>sel.addEventListener('change',()=>{
     const inf=biblio.equipes[sel.dataset.dept]; if(!inf) return;

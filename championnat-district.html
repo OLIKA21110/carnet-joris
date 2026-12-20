@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 6 déc · dates des matchs passés 📅</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -1739,6 +1739,30 @@ function catsEquipe(nom){
   const inf=biblio.equipes[nom];
   return (inf && Array.isArray(inf.cats)) ? inf.cats : [];
 }
+/* Idee de Joris n°23 (20 dec) : il tape le nom complet d'un club (« OLYMPIQUE LYONNAIS »)
+   et retrouve le nom qu'il avait mis (« OL »). Le nom complet s'ecrit dans « Mes equipes »
+   (biblio.equipes[club].nomComplet) ; la recherche ignore accents et majuscules. */
+function sansAccentsMin(t){
+  // « Saint-Étienne », « saint etienne » et « ST.ETIENNE » se ressemblent : accents enleves,
+  // tirets, points et apostrophes comptent comme des espaces
+  return String(t||"").normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function nomCompletClub(club){
+  const inf=(biblio.equipes||{})[club];
+  return (inf && inf.nomComplet) ? String(inf.nomComplet) : "";
+}
+function choixCorrespond(x, tape){
+  const f=sansAccentsMin(tape);
+  if(!f) return true;
+  return sansAccentsMin(x.label).includes(f) || sansAccentsMin(x.club).includes(f)
+      || sansAccentsMin(nomCompletClub(x.club)).includes(f);
+}
+/* petit rappel gris du nom complet, a cote du nom choisi par Joris */
+function htmlNomComplet(club){
+  const nc=nomCompletClub(club);
+  return nc ? ` <small style="color:#888;font-weight:normal">(${esc(nc)})</small>` : "";
+}
 /* Liste des choix : chaque club seul + chacune de ses équipes internes */
 function listeChoixEquipes(){
   const res=[];
@@ -1824,10 +1848,10 @@ function ouvrirPick(pid, mid, cote, bouton){
       (pickFiltreCat==="" || x.cat===pickFiltreCat)
       && (pickFiltreType==="" || x.type===pickFiltreType)
       && (pickFiltreDept==="" || x.dept===pickFiltreDept)
-      && (!f || x.label.toLowerCase().includes(f) || x.club.toLowerCase().includes(f)));
+      && choixCorrespond(x, f));
     let html=`<div class="pick-opt${!choisi?' sel':''}" data-val="">— aucune —</div>`;
     html+=visibles.map(x=>{
-      return `<div class="pick-opt${x.label===choisi?' sel':''}" data-val="${esc(x.label)}">${htmlLogo(x.club,20)}${esc(x.label)}</div>`;
+      return `<div class="pick-opt${x.label===choisi?' sel':''}" data-val="${esc(x.label)}">${htmlLogo(x.club,20)}${esc(x.label)}${htmlNomComplet(x.club)}</div>`;
     }).join("");
     if(!visibles.length){
       const filtreActif = pickFiltreType || pickFiltreCat || pickFiltreDept;
