@@ -58,6 +58,7 @@
   .eq-logo:hover .chg{display:flex}
   .eq-corps{flex:1;min-width:0}
   .eq-nom{font-weight:bold;font-size:.92rem;word-break:break-word;margin-bottom:4px;cursor:pointer}
+  .eq-complet{width:100%;box-sizing:border-box;border:1px dashed #d4d0c8;border-radius:8px;padding:4px 8px;font-family:inherit;font-size:.78rem;margin-bottom:6px;background:#fff}
   .eq-nom:hover{color:var(--rouge)}
   .rename-ic{font-size:.75rem;opacity:.5}
   .cat-choix{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;background:#fff;border-radius:8px;padding:8px 11px}
@@ -214,7 +215,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 5 déc · lettres A → Z 🔤</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📝</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -277,12 +278,14 @@ window.addEventListener('error', function(ev){
    Elle masque/affiche les cartes déjà présentes selon le texte tapé. */
 function appliquerFiltreRecherche(){
   const champ=document.getElementById('chercher');
-  const f = champ ? (champ.value||"").toLowerCase().trim() : "";
+  const sa=t=>(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const f = champ ? sa(champ.value).trim() : "";
   const cartes = document.querySelectorAll('#eqListe .eq-carte');
   let visibles=0, total=cartes.length;
   cartes.forEach(function(c){
     const nomEl = c.querySelector('.eq-nom');
-    const nom = (nomEl ? nomEl.textContent : c.textContent || "").toLowerCase();
+    const complet = c.querySelector('[data-complet]');   // idees n°23-25 : le nom complet du club
+    const nom = sa((nomEl ? nomEl.textContent : c.textContent || "") + " " + (complet ? complet.value : ""));
     const ok = (f==="" || nom.includes(f));
     c.style.display = ok ? "" : "none";
     if(ok) visibles++;
@@ -378,7 +381,7 @@ function photoBiblio(b){
   const eq={};
   Object.keys(b.equipes||{}).forEach(n=>{
     const s=b.equipes[n]||{}, c={};
-    ["ville","cp","stade","dept"].forEach(k=>{ if(s[k]) c[k]=s[k]; });
+    ["ville","cp","stade","dept","nomComplet"].forEach(k=>{ if(s[k]) c[k]=s[k]; });
     if(Array.isArray(s.lieux) && s.lieux.length) c.lieux=s.lieux;
     if(Array.isArray(s.equipes) && s.equipes.length) c.equipes=s.equipes;
     eq[n]=c;
@@ -447,7 +450,7 @@ function restaurerHistorique(s){
     const src=s.d.equipes[nom];
     if(!biblio.equipes[nom]){ biblio.equipes[nom]={logo:"",ville:""}; nc++; }
     const cur=biblio.equipes[nom];
-    ["ville","cp","stade","dept"].forEach(k=>{ if(src[k] && !cur[k]) cur[k]=src[k]; });
+    ["ville","cp","stade","dept","nomComplet"].forEach(k=>{ if(src[k] && !cur[k]) cur[k]=src[k]; });
     if(Array.isArray(src.lieux) && src.lieux.length && (!Array.isArray(cur.lieux) || !cur.lieux.length)) cur.lieux=src.lieux;
     if(Array.isArray(src.equipes) && src.equipes.length){
       if(!Array.isArray(cur.equipes)) cur.equipes=[];
@@ -644,6 +647,7 @@ async function fusionnerAvantEnvoi(){
       }
       const ici = biblio.equipes[nom], la = dist[nom];
       if(!ici || !la || typeof la!=='object') return;
+      if(la.nomComplet && !ici.nomComplet) ici.nomComplet = la.nomComplet;   // ecrit sur l'autre appareil
       const vus = new Set((ici.equipes||[]).map(e=>e && e.id));
       const memes = new Set((ici.equipes||[]).map(cleEquipe));
       (la.equipes||[]).forEach(e=>{
@@ -1250,8 +1254,9 @@ function buildListe(){
   let noms=Object.keys(biblio.equipes).sort((a,b)=>a.localeCompare(b));
   const total=noms.length;
   if(filtre){
-    const f=filtre.toLowerCase();
-    noms=noms.filter(n=>n.toLowerCase().includes(f));
+    const sa=t=>(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const f=sa(filtre);
+    noms=noms.filter(n=>sa(n).includes(f) || sa((biblio.equipes[n]||{}).nomComplet).includes(f));
   }
   if(filtreSport) noms=noms.filter(n=>sportDuClub(n)===filtreSport);
   // la ligne de filtre ne sert que si les deux sports sont presents
@@ -1305,6 +1310,7 @@ function buildListe(){
       </span>
       <span class="eq-corps">
         <div class="eq-nom" data-rename="${esc(n)}" title="Cliquer pour renommer le club">${esc(n)} <span class="rename-ic">✎</span></div>
+        <input class="eq-complet" data-complet="${esc(n)}" value="${esc(inf.nomComplet||"")}" placeholder="📝 nom complet du club (ex. Dijon Football Côte-d'Or)" title="Le vrai nom du club, en entier : tu pourras le retrouver en le tapant, ici et dans les championnats et les coupes">
         ${htmlSportClub(n)}
         <div class="eq-lieux">
           ${assurerLieux(inf).map((l,i)=>`
@@ -1516,6 +1522,12 @@ function brancher(){
     tombePoser('club', n);            // suppression voulue : la fusion ne le fera pas revenir
     delete biblio.equipes[n];
     sauverBiblio(); buildListe();
+  }));
+  // nom complet du club (idees de Joris n°23, 24, 25)
+  document.querySelectorAll('[data-complet]').forEach(inp=>inp.addEventListener('input',()=>{
+    const inf=biblio.equipes[inp.dataset.complet]; if(!inf) return;
+    inf.nomComplet=inp.value;
+    sauverBiblio();          // pas de redessin : Joris garde le curseur ou il est
   }));
   document.querySelectorAll('.eq-lieu').forEach(row=>{
     const n=row.dataset.club, lid=row.dataset.lieu;

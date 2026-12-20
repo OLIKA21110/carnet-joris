@@ -271,6 +271,13 @@ téléphone cachait la liste).
 Idée n°22 (19 déc) : bouton « + Ajouter un match à ce tour » aussi SOUS la liste des matchs d'un
 tour (seulement s'il y a déjà des matchs), comme « + Ajouter un match à cette journée » du championnat.
 
+**Nom complet d'un club** (idées n°23-25, 20 déc) : case « 📝 nom complet » sous le nom de chaque
+club dans Mes équipes (`inf.nomComplet`, `[data-complet]`, sauvegarde sur la frappe sans redessin ;
+repris par l'historique et par `fusionnerAvantEnvoi`). La recherche de Mes équipes, le choix d'une
+équipe dans les coupes et le championnat (`choixTrouve`, `rechNorm`, `nomCompletDe`,
+`htmlParNomComplet`) le trouvent aussi, accents ignorés ; le nom du carnet reste celui du club.
+`fcAssocierTapees` s'en sert aussi pour reconnaître un nom tapé avant le calendrier officiel.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.
