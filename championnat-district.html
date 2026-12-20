@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📝</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -1743,18 +1743,19 @@ function catsEquipe(nom){
 /* Idees de Joris n°23-25 : chaque club peut avoir son NOM COMPLET dans Mes equipes
    (« Dijon Football Cote-d'Or » pour DIJON FCO). En le tapant, on retrouve le club avec
    le nom du carnet. Accents et majuscules ignores. */
-function rechNorm(t){ return (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
+// (reprise de la routine des idees) tirets, points et apostrophes comptent comme des espaces :
+// « saint etienne » trouve « Saint-Étienne », « st etienne » trouve « ST.ETIENNE »
+function rechNorm(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
 function nomCompletDe(club){ return ((biblio.equipes||{})[club]||{}).nomComplet||""; }
 function choixTrouve(x, f){
   if(!f) return true;
   const g=rechNorm(f);
   return rechNorm(x.label).includes(g) || rechNorm(x.club).includes(g) || rechNorm(nomCompletDe(x.club)).includes(g);
 }
-// petit rappel du nom complet sous le nom, seulement quand c'est lui qui a ete trouve
+// petit rappel gris du nom complet, a cote du nom choisi par Joris (toujours, comme la routine)
 function htmlParNomComplet(x, f){
   const nc=nomCompletDe(x.club);
-  if(!f || !nc || rechNorm(x.label).includes(rechNorm(f))) return "";
-  return ` <small style="opacity:.65">(${esc(nc)})</small>`;
+  return nc ? ` <small style="color:#888;font-weight:normal">(${esc(nc)})</small>` : "";
 }
 function listeChoixEquipes(){
   const res=[];

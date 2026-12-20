@@ -277,6 +277,10 @@ repris par l'historique et par `fusionnerAvantEnvoi`). La recherche de Mes équi
 équipe dans les coupes et le championnat (`choixTrouve`, `rechNorm`, `nomCompletDe`,
 `htmlParNomComplet`) le trouvent aussi, accents ignorés ; le nom du carnet reste celui du club.
 `fcAssocierTapees` s'en sert aussi pour reconnaître un nom tapé avant le calendrier officiel.
+Repris de la proposition de la routine (PR n°26, non fusionnée) : `rechNorm` ignore aussi tirets,
+points et apostrophes ; le nom complet est toujours rappelé en gris dans les listes ; dans les coupes,
+un nom complet tapé EN ENTIER sans cliquer devient le nom du club à l'enregistrement
+(`clubDuNomComplet`, si un seul club le porte) ; la recherche du mode suppression le voit aussi.
 
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que

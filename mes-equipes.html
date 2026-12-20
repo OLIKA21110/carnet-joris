@@ -215,7 +215,7 @@
   </div>
 
   <div class="card">
-    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📝</span></h2>
+    <h2>🎽 Tous mes clubs <span style="font-size:.6rem;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h2>
     <p class="hint">Ici tu gères tes équipes et leurs logos <strong>une seule fois</strong> : ils apparaîtront dans ton championnat ET dans tes coupes. Les équipes que tu utilises dans tes matchs arrivent ici toutes seules.</p>
 
     <div class="eq-add">
@@ -278,14 +278,14 @@ window.addEventListener('error', function(ev){
    Elle masque/affiche les cartes déjà présentes selon le texte tapé. */
 function appliquerFiltreRecherche(){
   const champ=document.getElementById('chercher');
-  const sa=t=>(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const sa=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const f = champ ? sa(champ.value).trim() : "";
   const cartes = document.querySelectorAll('#eqListe .eq-carte');
   let visibles=0, total=cartes.length;
   cartes.forEach(function(c){
     const nomEl = c.querySelector('.eq-nom');
     const complet = c.querySelector('[data-complet]');   // idees n°23-25 : le nom complet du club
-    const nom = sa((nomEl ? nomEl.textContent : c.textContent || "") + " " + (complet ? complet.value : ""));
+    const nom = sa((nomEl ? nomEl.textContent : c.textContent || "") + " " + (complet ? complet.value : (c.dataset.cherche||"")));
     const ok = (f==="" || nom.includes(f));
     c.style.display = ok ? "" : "none";
     if(ok) visibles++;
@@ -1152,7 +1152,7 @@ function htmlListeSuppression(noms){
     const nb = ((biblio.equipes[n]||{}).equipes||[]).length;
     const ou = supOu(n);
     const mot = joue ? (ou||'joue') : (nb ? nb+' \u00e9q.' : 'vide');
-    return '<div class="eq-carte sup-ligne '+(bloque?'bloc ':'')+(selSuppr.has(n)?'pris':'')+'" data-sup="'+esc(n)+'"'
+    return '<div class="eq-carte sup-ligne '+(bloque?'bloc ':'')+(selSuppr.has(n)?'pris':'')+'" data-sup="'+esc(n)+'" data-cherche="'+esc(((biblio.equipes[n]||{}).nomComplet)||'')+'"'
       + (joue?' title="'+esc(ou)+'"':'')+'>'
       + '<input type="checkbox" '+(bloque?'disabled ':'')+(selSuppr.has(n)?'checked':'')+'>'
       + htmlLogo(n,32)
@@ -1254,7 +1254,7 @@ function buildListe(){
   let noms=Object.keys(biblio.equipes).sort((a,b)=>a.localeCompare(b));
   const total=noms.length;
   if(filtre){
-    const sa=t=>(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const sa=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     const f=sa(filtre);
     noms=noms.filter(n=>sa(n).includes(f) || sa((biblio.equipes[n]||{}).nomComplet).includes(f));
   }
@@ -1310,7 +1310,7 @@ function buildListe(){
       </span>
       <span class="eq-corps">
         <div class="eq-nom" data-rename="${esc(n)}" title="Cliquer pour renommer le club">${esc(n)} <span class="rename-ic">✎</span></div>
-        <input class="eq-complet" data-complet="${esc(n)}" value="${esc(inf.nomComplet||"")}" placeholder="📝 nom complet du club (ex. Dijon Football Côte-d'Or)" title="Le vrai nom du club, en entier : tu pourras le retrouver en le tapant, ici et dans les championnats et les coupes">
+        <input class="eq-complet" data-complet="${esc(n)}" value="${esc(inf.nomComplet||"")}" placeholder="📛 nom complet du club (ex. Dijon Football Côte-d'Or)" maxlength="80" title="Le vrai nom du club, en entier : tu pourras le retrouver en le tapant, ici et dans les championnats et les coupes">
         ${htmlSportClub(n)}
         <div class="eq-lieux">
           ${assurerLieux(inf).map((l,i)=>`
@@ -1526,7 +1526,8 @@ function brancher(){
   // nom complet du club (idees de Joris n°23, 24, 25)
   document.querySelectorAll('[data-complet]').forEach(inp=>inp.addEventListener('input',()=>{
     const inf=biblio.equipes[inp.dataset.complet]; if(!inf) return;
-    inf.nomComplet=inp.value;
+    const v=inp.value.replace(/\s+/g,' ').trim();    // espaces en trop enleves, vide = pas de nom complet
+    if(v) inf.nomComplet=v; else delete inf.nomComplet;
     sauverBiblio();          // pas de redessin : Joris garde le curseur ou il est
   }));
   document.querySelectorAll('.eq-lieu').forEach(row=>{
