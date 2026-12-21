@@ -646,7 +646,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 20 déc · nom complet 📛</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 21 déc · toutes les ligues 🟦</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -687,9 +687,33 @@
     <label for="divNiveau">Niveau</label>
     <select id="divNiveau">
       <option value="national">🇫🇷 FFF (Ligue 1, Ligue 2, National…)</option>
-      <option value="regional">🟦 Ligue Bourgogne-Franche-Comté (R1, R2, R3…)</option>
+      <option value="regional">🟦 Ligue régionale (R1, R2, R3…)</option>
       <option value="district">📍 District</option>
     </select>
+    <div id="divLigueBloc">
+    <label for="divLigue">Quelle ligue ?</label>
+    <select id="divLigue">
+      <option value="bfc">Bourgogne-Franche-Comté</option>
+      <option value="aura">Auvergne-Rhône-Alpes</option>
+      <option value="bretagne">Bretagne</option>
+      <option value="centre-val-de-loire">Centre-Val de Loire</option>
+      <option value="corse">Corse</option>
+      <option value="grand-est">Grand Est</option>
+      <option value="hauts-de-france">Hauts-de-France</option>
+      <option value="ile-de-france">Paris Île-de-France</option>
+      <option value="mediterranee">Méditerranée</option>
+      <option value="normandie">Normandie</option>
+      <option value="nouvelle-aquitaine">Nouvelle-Aquitaine</option>
+      <option value="occitanie">Occitanie</option>
+      <option value="pays-de-la-loire">Pays de la Loire</option>
+      <option value="guadeloupe">Guadeloupe (outre-mer)</option>
+      <option value="guyane">Guyane (outre-mer)</option>
+      <option value="martinique">Martinique (outre-mer)</option>
+      <option value="mayotte">Mayotte (outre-mer)</option>
+      <option value="reunion">Réunion (outre-mer)</option>
+      <option value="saint-pierre">Saint-Pierre-et-Miquelon (outre-mer)</option>
+    </select>
+    </div>
     <div id="divDistrictBloc">
     <label for="divDistrict">Quel district ?</label>
     <select id="divDistrict">
@@ -1332,7 +1356,7 @@ function fairplayPoule(poule){
    defaut pour tous les championnats deja crees), et une barre choisit lequel afficher. */
 const NIVEAUX=[
   {k:'national', ic:'🇫🇷', nom:'FFF'},
-  {k:'regional', ic:'🟦', nom:'Ligue BFC'},
+  {k:'regional', ic:'🟦', nom:'Ligues'},
   {k:'district', ic:'📍', nom:'District'}
 ];
 function niveauDe(d){
@@ -1354,6 +1378,7 @@ function devinerNiveau(nom){
   const n=(nom||'').toUpperCase();
   if(/LIGUE\s*[12]\b|NATIONAL|\bN[123]\b|PREMIER LEAGUE|SERIE A|LIGA|BUNDESLIGA/.test(n)) return 'national';
   if(/R[ÉE]GIONAL|\bR[123]\b|BOURGOGNE|FRANCHE|\bBFC\b/.test(n)) return 'regional';
+  if(devinerLigue(nom)) return 'regional';   // « Grand Est », « Occitanie »… (idee n°27)
   return null;
 }
 /* ===== Les districts de la Ligue Bourgogne-Franche-Comte =====
@@ -1389,12 +1414,81 @@ function districtDe(x){
 let curDistrict = (()=>{ try{ return localStorage.getItem('champ_district_vue') || 'tous'; }catch(e){ return 'tous'; } })();
 /* La barre des districts se montre dans l'onglet District, ou quand tout est du district
    (la barre des niveaux est alors cachee). */
+/* ===== Toutes les ligues regionales (idee de Joris n°27, 21 dec) =====
+   Le niveau « Ligue » n'est plus seulement la Bourgogne-Franche-Comte : chaque element
+   regional garde sa ligue (.ligue) ; sans choix, on la devine d'apres le nom, sinon BFC
+   (la ligue de Joris, celle de tout ce qui existait avant). Les 13 ligues de metropole,
+   puis celles d'outre-mer rattachees a la FFF. */
+const LIGUES=[
+  {k:'bfc',                nom:'Bourgogne-Franche-Comté'},
+  {k:'aura',               nom:'Auvergne-Rhône-Alpes'},
+  {k:'bretagne',           nom:'Bretagne'},
+  {k:'centre-val-de-loire',nom:'Centre-Val de Loire'},
+  {k:'corse',              nom:'Corse'},
+  {k:'grand-est',          nom:'Grand Est'},
+  {k:'hauts-de-france',    nom:'Hauts-de-France'},
+  {k:'ile-de-france',      nom:'Paris Île-de-France'},
+  {k:'mediterranee',       nom:'Méditerranée'},
+  {k:'normandie',          nom:'Normandie'},
+  {k:'nouvelle-aquitaine', nom:'Nouvelle-Aquitaine'},
+  {k:'occitanie',          nom:'Occitanie'},
+  {k:'pays-de-la-loire',   nom:'Pays de la Loire'},
+  {k:'guadeloupe',         nom:'Guadeloupe'},
+  {k:'guyane',             nom:'Guyane'},
+  {k:'martinique',         nom:'Martinique'},
+  {k:'mayotte',            nom:'Mayotte'},
+  {k:'reunion',            nom:'Réunion'},
+  {k:'saint-pierre',       nom:'Saint-Pierre-et-Miquelon'}
+];
+function devinerLigue(nom){
+  const n=(nom||'').normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  if(/BOURGOGNE|FRANCHE.?COMTE|\bBFC\b/.test(n)) return 'bfc';
+  if(/AUVERGNE|RHONE.?ALPES|\bAURA\b/.test(n)) return 'aura';
+  if(/BRETAGNE/.test(n)) return 'bretagne';
+  if(/CENTRE.?VAL|\bCVL\b/.test(n)) return 'centre-val-de-loire';
+  if(/\bCORSE\b/.test(n)) return 'corse';
+  if(/GRAND.?EST/.test(n)) return 'grand-est';
+  if(/HAUTS.?DE.?FRANCE|\bHDF\b/.test(n)) return 'hauts-de-france';
+  if(/ILE.?DE.?FRANCE|\bIDF\b|\bPARIS IDF\b/.test(n)) return 'ile-de-france';
+  if(/MEDITERRANEE|PROVENCE|\bPACA\b/.test(n)) return 'mediterranee';
+  if(/NORMANDIE/.test(n)) return 'normandie';
+  if(/AQUITAINE/.test(n)) return 'nouvelle-aquitaine';
+  if(/OCCITANIE/.test(n)) return 'occitanie';
+  if(/PAYS.?DE.?LA.?LOIRE|\bPDL\b/.test(n)) return 'pays-de-la-loire';
+  if(/GUADELOUPE/.test(n)) return 'guadeloupe';
+  if(/GUYANE/.test(n)) return 'guyane';
+  if(/MARTINIQUE/.test(n)) return 'martinique';
+  if(/MAYOTTE/.test(n)) return 'mayotte';
+  if(/REUNION/.test(n)) return 'reunion';
+  if(/SAINT.?PIERRE|MIQUELON/.test(n)) return 'saint-pierre';
+  return null;
+}
+function ligueDe(x){
+  if(x && LIGUES.some(t=>t.k===x.ligue)) return x.ligue;
+  return (x && devinerLigue(x.nom)) || 'bfc';
+}
+function nomLigue(k){ const l=LIGUES.find(t=>t.k===k); return l ? l.nom : ''; }
+let curLigue = (()=>{ try{ return localStorage.getItem('champ_ligue_vue') || 'tous'; }catch(e){ return 'tous'; } })();
+/* La barre des ligues se montre dans l'onglet Ligue, ou quand tout est regional. */
+function voitLigues(){
+  const utilises=new Set(state.divisions.map(niveauDe));
+  return curNiveau==='regional' || (curNiveau==='tous' && utilises.size===1 && utilises.has('regional'));
+}
+function choisirLigue(k){
+  curLigue=k;
+  try{ localStorage.setItem('champ_ligue_vue', k); }catch(e){}
+  const visibles=state.divisions.filter(estVisible);
+  if(curOnglet && curOnglet.startsWith('div:') && !visibles.some(x=>'div:'+x.id===curOnglet))
+    curOnglet = visibles.length ? 'div:'+visibles[0].id : 'avoir';
+  buildDivTabs(); buildBody();
+}
 function voitDistricts(){
   const utilises=new Set(state.divisions.map(niveauDe));
   return curNiveau==='district' || (curNiveau==='tous' && utilises.size===1 && utilises.has('district'));
 }
 function estVisible(x){
   if(curNiveau!=='tous' && niveauDe(x)!==curNiveau) return false;
+  if(curLigue!=='tous' && niveauDe(x)==='regional' && voitLigues() && ligueDe(x)!==curLigue) return false;
   if(curDistrict==='tous' || niveauDe(x)!=='district' || !voitDistricts()) return true;
   return districtDe(x)===curDistrict;
 }
@@ -1417,6 +1511,14 @@ function buildDivTabs(){
       + NIVEAUX.map(n=>`<button class="${curNiveau===n.k?'on':''}" data-niveau="${n.k}">${n.ic} ${n.nom}<span class="nb">${nb(n.k)}</span></button>`).join('')
       + `<button class="${curNiveau==='tous'?'on':''}" data-niveau="tous">Tous<span class="nb">${nb('tous')}</span></button></div>`;
   }
+  if(voitLigues()){
+    const reg=state.divisions.filter(x=>niveauDe(x)==='regional');
+    const nbL=k=>reg.filter(x=>k==='tous'||ligueDe(x)===k).length;
+    const presentes=LIGUES.filter(t=>nbL(t.k) || curLigue===t.k);
+    if(presentes.length) html+=`<div class="niv-bar dist-bar">`
+      + presentes.map(t=>`<button class="${curLigue===t.k?'on':''}" data-ligue="${t.k}">${esc(t.nom)}<span class="nb">${nbL(t.k)}</span></button>`).join('')
+      + `<button class="${curLigue==='tous'?'on':''}" data-ligue="tous">Toutes les ligues<span class="nb">${nbL('tous')}</span></button></div>`;
+  }
   if(voitDistricts()){
     const dist=state.divisions.filter(x=>niveauDe(x)==='district');
     const nbD=k=>dist.filter(x=>k==='tous'||districtDe(x)===k).length;
@@ -1435,6 +1537,7 @@ function buildDivTabs(){
   nav.innerHTML=html;
   nav.querySelectorAll('[data-niveau]').forEach(b=>b.addEventListener('click',()=>choisirNiveau(b.dataset.niveau)));
   nav.querySelectorAll('[data-district]').forEach(b=>b.addEventListener('click',()=>choisirDistrict(b.dataset.district)));
+  nav.querySelectorAll('[data-ligue]').forEach(b=>b.addEventListener('click',()=>choisirLigue(b.dataset.ligue)));
   nav.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{
     curOnglet=b.dataset.go; buildDivTabs(); buildBody();
   }));
@@ -4040,6 +4143,9 @@ function ouvrirDivModal(id){
   const selD=document.getElementById('divDistrict');
   selD.value = id ? districtDe(getDiv(id)) : (curDistrict!=='tous' ? curDistrict : 'cote-dor');
   selD.dataset.touche = id ? '1' : '';
+  const selL=document.getElementById('divLigue');
+  selL.value = id ? ligueDe(getDiv(id)) : (curLigue!=='tous' ? curLigue : 'bfc');
+  selL.dataset.touche = id ? '1' : '';
   montrerChoixDistrict();
   document.getElementById('divModalHint').textContent = "Donne un nom à ton championnat (D1, D2, D3, D4…).";
   document.getElementById('divName').value = id ? getDiv(id).nom : "";
@@ -4050,9 +4156,11 @@ function ouvrirDivModal(id){
 // tant que Joris n'a pas choisi le niveau lui-meme, on le devine d'apres le nom tape
 document.getElementById('divNiveau').addEventListener('change',e=>{ e.target.dataset.touche='1'; montrerChoixDistrict(); });
 document.getElementById('divDistrict').addEventListener('change',e=>{ e.target.dataset.touche='1'; });
+document.getElementById('divLigue').addEventListener('change',e=>{ e.target.dataset.touche='1'; });
 /* la liste des districts n'a de sens que pour le niveau District */
 function montrerChoixDistrict(){
   document.getElementById('divDistrictBloc').hidden = document.getElementById('divNiveau').value!=='district';
+  document.getElementById('divLigueBloc').hidden = document.getElementById('divNiveau').value!=='regional';
 }
 document.getElementById('divName').addEventListener('input',e=>{
   const sel=document.getElementById('divNiveau');
@@ -4060,6 +4168,8 @@ document.getElementById('divName').addEventListener('input',e=>{
   if(n) sel.value=n;
   const selD=document.getElementById('divDistrict'), dd=devinerDistrict(e.target.value);
   if(dd && !selD.dataset.touche) selD.value=dd;
+  const selL=document.getElementById('divLigue'), dl=devinerLigue(e.target.value);
+  if(dl && !selL.dataset.touche) selL.value=dl;
   montrerChoixDistrict();
 });
 document.getElementById('divSave').addEventListener('click',()=>{
@@ -4075,11 +4185,15 @@ document.getElementById('divSave').addEventListener('click',()=>{
   d.niveau=niveau;
   const district=document.getElementById('divDistrict').value;
   if(niveau==='district') d.district=district;
+  const ligue=document.getElementById('divLigue').value;
+  if(niveau==='regional') d.ligue=ligue;
   save(); document.getElementById('divModal').hidden=true;
   // on montre le niveau du championnat qu'on vient d'enregistrer
   if(curNiveau!=='tous' && curNiveau!==niveau){ choisirNiveau(niveau); return; }
   // ... et son district
   if(niveau==='district' && curDistrict!=='tous' && curDistrict!==district){ choisirDistrict(district); return; }
+  // ... et sa ligue
+  if(niveau==='regional' && curLigue!=='tous' && curLigue!==ligue){ choisirLigue(ligue); return; }
   buildDivTabs(); buildBody();
 });
 document.getElementById('divCancel').addEventListener('click',()=>document.getElementById('divModal').hidden=true);

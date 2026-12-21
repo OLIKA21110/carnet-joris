@@ -364,7 +364,13 @@ moissonnent les archives (3 saisons récoltées, bloqué depuis).
   qui effaçait le district pour suivre la Ligue 1. La barre n'apparaît qu'avec plus d'un niveau.
   Étendu aux coupes le 2 novembre (idées n°10 et 11), avec les mots de Joris : **FFF / Ligue
   BFC / District** (clés `national` / `regional` / `district`). Sans niveau choisi, `niveauDe()`
-  le devine d'après le nom (Coupe de France, Gambardella → FFF…). Pas la liste des 18 ligues.
+  le devine d'après le nom (Coupe de France, Gambardella → FFF…).
+  **Toutes les ligues régionales** (idée n°27, 21 déc, après refus de la n°21 puis accord d'Olivier) :
+  le niveau `regional` s'appelle « 🟦 Ligues » ; chaque élément garde `.ligue` (`LIGUES` : 13 de
+  métropole + 6 d'outre-mer rattachées à la FFF), `ligueDe()` / `devinerLigue()` (BFC par défaut :
+  rien ne change pour l'existant). Barre des ligues utilisées + « Toutes les ligues » dans l'onglet
+  Ligues (`voitLigues`, `curLigue` gardé sur l'appareil, `choisirLigue`), choix « Quelle ligue ? »
+  dans la fenêtre du championnat / de la coupe. Même code dans les deux carnets.
 - **Championnats internationaux** (Coupe du monde, Euro, Ligue des champions) :
   évoqué, repoussé.
 - Cinq clubs (ententes) ne peuvent pas être reliés à la Fédération : ils n'y existent plus.
