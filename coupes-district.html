@@ -525,7 +525,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 21 déc · toutes les ligues 🟦</span></h1>
+    <h1>COUPES DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 21 déc · club remis = revenu ➕</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -4130,14 +4130,23 @@ function fusionPourEnvoi(distant){
   const eqs = Object.assign({}, base.equipes||{});
   const sup = base._supprimes||{}, rev = base._revenus||{};
   const enterre = nom=>{ const k='club:'+nom, t=sup[k], r=rev[k]; return !!t && (Date.now()-t) < 60*24*3600*1000 && !(r && r>=t); };
+  const dansLeCarnet = new Set(equipesDuCarnet().map(clubDeNom));
+  const revenus = Object.assign({}, rev);
   Object.keys(biblio.equipes||{}).forEach(nom=>{
     const ici = biblio.equipes[nom], la = eqs[nom];
-    if(!la || typeof la!=='object'){ if(!enterre(nom)) eqs[nom] = ici; return; }
+    if(!la || typeof la!=='object'){
+      if(!enterre(nom)){ eqs[nom] = ici; return; }
+      // (21 dec) efface dans Mes equipes, mais Joris vient de le remettre dans un match :
+      // il revient (comme un club remis a la main dans Mes equipes), sinon il restait absent
+      // de la liste du championnat jusqu'a la prochaine visite de Mes equipes.
+      if(dansLeCarnet.has(nom)){ eqs[nom] = ici; revenus['club:'+nom] = Date.now(); }
+      return;
+    }
     const r = Object.assign({}, la);
     Object.keys(ici||{}).forEach(c=>{ if(c!=='equipes' && (r[c]===undefined || r[c]==='')) r[c]=ici[c]; });
     eqs[nom] = r;
   });
-  const sortie = Object.assign({}, base, {equipes: eqs});
+  const sortie = Object.assign({}, base, {equipes: eqs}, Object.keys(revenus).length ? {_revenus: revenus} : {});
   // on ne touche pas aux listes : celles du cloud font foi
   if(base.typesEquipe) sortie.typesEquipe = base.typesEquipe;
   if(base.categories)  sortie.categories  = base.categories;

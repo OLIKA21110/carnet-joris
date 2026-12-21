@@ -282,6 +282,13 @@ points et apostrophes ; le nom complet est toujours rappelé en gris dans les li
 un nom complet tapé EN ENTIER sans cliquer devient le nom du club à l'enregistrement
 (`clubDuNomComplet`, si un seul club le porte) ; la recherche du mode suppression le voit aussi.
 
+**Club absent de la liste du championnat** (21 déc) : le choix d'une équipe (`ouvrirPick`) ne
+connaît que Mes équipes ; il propose maintenant « ➕ Mettre « texte tapé » » (`.pick-nouveau`,
+`choisirEquipe` appelle `alimenterBiblio`) et signale les équipes cachées par un filtre gardé
+(`pickFiltre*`). Le calendrier automatique a une vraie liste sous la case (`#calSugg`, plus de
+datalist). `fusionPourEnvoi` (championnat ET coupes) : un club enterré (pierre tombale) mais de
+nouveau utilisé dans le carnet est renvoyé et noté dans `_revenus`.
+
 **Récap des journées** (onglet « 📅 Journées ») : par journée, les dates, l'état, et
 le détail de ce qui manque. Un match est « en retard » si sa date est passée et que
 le score est vide. Un bandeau en haut de page résume toutes poules confondues.

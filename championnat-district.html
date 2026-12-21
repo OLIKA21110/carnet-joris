@@ -278,6 +278,9 @@
   .pick-opt:hover{background:var(--craie)}
   .pick-opt.sel{background:rgba(200,16,46,.1);font-weight:bold}
   .pick-vide{padding:12px;text-align:center;color:#999;font-size:.85rem}
+  .pick-nouveau{border-top:1px dashed #ddd;margin-top:4px;font-weight:bold}
+  .cal-sugg{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;max-height:170px;overflow-y:auto}
+  .cal-sugg button{border:1px solid #d4d4da;background:#fff;border-radius:14px;padding:4px 10px;font-family:inherit;font-size:.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
   .deux-champs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .deux-champs input{width:100%;border:1.5px solid #d4d4da;border-radius:8px;padding:8px;font-family:inherit;font-size:.9rem}
   .deux-champs input:focus{outline:none;border-color:var(--rouge)}
@@ -646,7 +649,7 @@
 <div class="wrap">
   <header>
     <span class="badge">DFCO</span>
-    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 21 déc · toutes les ligues 🟦</span></h1>
+    <h1>CHAMPIONNAT DE DISTRICT · <span data-saison-titre>2026-2027</span> <span style="font-size:.5em;background:#2ea043;color:#fff;padding:2px 8px;border-radius:10px;vertical-align:middle">version 21 déc · club pas dans la liste ➕</span></h1>
     <div class="sub">Aux couleurs des Rouges de Dijon</div>
     <a class="home" href="index.html">↩ Accueil</a>
     <div class="stripes"><i></i><i></i><i></i></div>
@@ -831,9 +834,9 @@
     <h2>🗓️ Calendrier automatique</h2>
     <p class="hint">Coche les équipes de la poule : le carnet crée toutes les journées, et chaque équipe rencontre toutes les autres. S'il y a un nombre impair d'équipes, une équipe est exempte à chaque journée.</p>
     <div class="cal-liste" id="calListe"></div>
-    <div class="cal-ajout"><input type="text" id="calNom" list="calSugg" placeholder="Ajouter une équipe…" autocomplete="off">
+    <div class="cal-ajout"><input type="text" id="calNom" placeholder="Ajouter une équipe…" autocomplete="off">
       <button type="button" class="act grey" id="calAjout">+ Ajouter</button></div>
-    <datalist id="calSugg"></datalist>
+    <div class="cal-sugg" id="calSugg"></div>
     <div class="cal-choix">
       <label><input type="radio" name="calTours" value="2" checked> Aller et retour</label>
       <label><input type="radio" name="calTours" value="1"> Aller seulement</label>
@@ -1949,6 +1952,20 @@ function ouvrirPick(pid, mid, cote, bouton){
     html+=visibles.map(x=>{
       return `<div class="pick-opt${x.label===choisi?' sel':''}" data-val="${esc(x.label)}">${htmlLogo(x.club,20)}${esc(x.label)}${htmlParNomComplet(x, f)}</div>`;
     }).join("");
+    // Joris (21 dec) : « quand je tape le nom du club, il n'est pas dans la liste ».
+    // a) un filtre garde de la derniere fois (departement, categorie, type) cachait des clubs
+    //    sans le dire : on le signale, avec le bouton pour tout afficher ;
+    const filtreActif0 = pickFiltreType || pickFiltreCat || pickFiltreDept;
+    const caches = (f && filtreActif0) ? choix.filter(x=>choixTrouve(x, f) && !visibles.includes(x)).length : 0;
+    if(caches && visibles.length) html+=`<div class="pick-vide">+ ${caches} équipe${caches>1?'s':''} cachée${caches>1?'s':''} par le filtre.
+      <button class="pick-reset" type="button">↺ Tout afficher</button></div>`;
+    // b) la liste ne connait que les clubs de « Mes equipes » : un club nouveau (une autre
+    //    ligue…) n'y etait jamais. On propose de le mettre tel que Joris l'a tape ; il
+    //    rejoint ensuite Mes equipes tout seul (alimenterBiblio).
+    const tapeBrut=(filtre||'').trim().replace(/\s+/g,' ');
+    if(tapeBrut && !choix.some(x=>rechNorm(x.label)===rechNorm(tapeBrut))){
+      html+=`<div class="pick-opt pick-nouveau" data-val="${esc(tapeBrut)}">➕ Mettre « ${esc(tapeBrut)} » <small style="color:#888">(nouvelle équipe)</small></div>`;
+    }
     if(!visibles.length){
       const filtreActif = pickFiltreType || pickFiltreCat || pickFiltreDept;
       const pourTexte = f ? ` pour « ${esc((filtre||'').trim())} »` : '';
@@ -1956,7 +1973,7 @@ function ouvrirPick(pid, mid, cote, bouton){
         html+=`<div class="pick-vide">Aucune équipe${pourTexte} avec ce filtre.
           <button class="pick-reset" type="button">↺ Tout afficher</button></div>`;
       }else if(f){
-        html+=`<div class="pick-vide">Aucune équipe${pourTexte}.</div>`;
+        // rien dans Mes equipes : le « ➕ Mettre … » juste au-dessus suffit
       }else{
         html+=`<div class="pick-vide">Aucune équipe. Ajoute-les d'abord dans « Mes équipes ».</div>`;
       }
@@ -2071,6 +2088,7 @@ function choisirEquipe(p, m, cote, val){
     }
   }
   save(); buildBody();
+  if(val) alimenterBiblio();   // un club tape ici (« ➕ Mettre … ») rejoint Mes equipes
 }
 
 /* Une équipe placée deux fois dans la même journée ? */
@@ -4351,7 +4369,8 @@ function ouvrirCalAuto(pid){
   const p=getPoule(pid); if(!p) return;
   calPoule=pid;
   calEquipes=[...new Set([...(p.equipes||[]), ...equipesDeLaPoule(p)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
-  document.getElementById('calSugg').innerHTML=listeChoixEquipes().map(x=>`<option value="${esc(x.label)}">`).join('');
+  document.getElementById('calNom').value='';
+  document.getElementById('calSugg').innerHTML='';
   dessinerCalListe(new Set(calEquipes));
   document.getElementById('calModal').hidden=false;
 }
@@ -4378,10 +4397,23 @@ function calAjouter(){
   if(!n) return;
   const coches=new Set(calCochees());
   if(!calEquipes.includes(n)) calEquipes.push(n);
-  coches.add(n); inp.value='';
+  coches.add(n); inp.value=''; document.getElementById('calSugg').innerHTML='';
   dessinerCalListe(coches); inp.focus();
 }
 document.getElementById('calAjout').addEventListener('click',calAjouter);
+/* Les clubs trouves s'affichent sous la case des qu'on tape (nom, equipe ou nom complet) ;
+   un clic les ajoute. Un club absent de Mes equipes s'ajoute avec « + Ajouter ». */
+document.getElementById('calNom').addEventListener('input',()=>{
+  const f=document.getElementById('calNom').value.trim(), box=document.getElementById('calSugg');
+  if(!f){ box.innerHTML=''; return; }
+  const l=listeChoixEquipes().filter(x=>choixTrouve(x,f) && !calEquipes.includes(x.label)).slice(0,40);
+  box.innerHTML = l.length
+    ? l.map(x=>`<button type="button" data-calsg="${esc(x.label)}">${htmlLogo(x.club,16)}${esc(x.label)}${htmlParNomComplet(x,f)}</button>`).join('')
+    : `<span class="hint">Pas dans « Mes équipes » : clique sur « + Ajouter » pour la mettre quand même.</span>`;
+  box.querySelectorAll('[data-calsg]').forEach(b=>b.addEventListener('click',()=>{
+    document.getElementById('calNom').value=b.dataset.calsg; box.innerHTML=''; calAjouter();
+  }));
+});
 document.getElementById('calNom').addEventListener('keydown',e=>{ if(e.key==='Enter') calAjouter(); });
 document.getElementById('calCancel').addEventListener('click',()=>document.getElementById('calModal').hidden=true);
 document.getElementById('calClose').addEventListener('click',()=>document.getElementById('calModal').hidden=true);
@@ -5413,14 +5445,23 @@ function fusionPourEnvoi(distant){
   const eqs = Object.assign({}, base.equipes||{});
   const sup = base._supprimes||{}, rev = base._revenus||{};
   const enterre = nom=>{ const k='club:'+nom, t=sup[k], r=rev[k]; return !!t && (Date.now()-t) < 60*24*3600*1000 && !(r && r>=t); };
+  const dansLeCarnet = new Set(equipesDuCarnet().map(clubDeNom));
+  const revenus = Object.assign({}, rev);
   Object.keys(biblio.equipes||{}).forEach(nom=>{
     const ici = biblio.equipes[nom], la = eqs[nom];
-    if(!la || typeof la!=='object'){ if(!enterre(nom)) eqs[nom] = ici; return; }
+    if(!la || typeof la!=='object'){
+      if(!enterre(nom)){ eqs[nom] = ici; return; }
+      // (21 dec) efface dans Mes equipes, mais Joris vient de le remettre dans un match :
+      // il revient (comme un club remis a la main dans Mes equipes), sinon il restait absent
+      // de la liste du championnat jusqu'a la prochaine visite de Mes equipes.
+      if(dansLeCarnet.has(nom)){ eqs[nom] = ici; revenus['club:'+nom] = Date.now(); }
+      return;
+    }
     const r = Object.assign({}, la);
     Object.keys(ici||{}).forEach(c=>{ if(c!=='equipes' && (r[c]===undefined || r[c]==='')) r[c]=ici[c]; });
     eqs[nom] = r;
   });
-  const sortie = Object.assign({}, base, {equipes: eqs});
+  const sortie = Object.assign({}, base, {equipes: eqs}, Object.keys(revenus).length ? {_revenus: revenus} : {});
   // on ne touche pas aux listes : celles du cloud font foi
   if(base.typesEquipe) sortie.typesEquipe = base.typesEquipe;
   if(base.categories)  sortie.categories  = base.categories;
